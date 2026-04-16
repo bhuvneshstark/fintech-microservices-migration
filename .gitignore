@@ -48,6 +48,9 @@ server.log
 *.tsbuildinfo
 next-env.d.ts
 
+# Dev scripts (sandbox only)
+.zscripts/
+
 # Misc
 .vercel
 .turbo
