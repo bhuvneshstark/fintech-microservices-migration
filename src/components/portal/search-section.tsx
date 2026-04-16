@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef } from "react";
 import { motion } from "framer-motion";
-import { Search, Loader2, X } from "lucide-react";
+import { Search, Loader2, X, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -101,7 +101,7 @@ export default function SearchSection({
                 )}
               </Button>
             </form>
-            <div className="flex flex-wrap gap-2 mt-3">
+            <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className="text-xs text-muted-foreground">Try:</span>
               {["101", "Ravi", "Nupur", "Disha"].map((suggestion) => (
                 <button
@@ -117,6 +117,20 @@ export default function SearchSection({
                   {suggestion}
                 </button>
               ))}
+              <div className="ml-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (debounceRef.current) clearTimeout(debounceRef.current);
+                    onSearchRef.current(localQuery);
+                  }}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+                  Refresh Data
+                </button>
+              </div>
             </div>
           </CardContent>
         </Card>

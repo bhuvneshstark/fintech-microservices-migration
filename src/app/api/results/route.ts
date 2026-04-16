@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 const SHEET_ID = "12oub_CAVEBdW1g5kPFCS7R-XPfa3_h7T4uolMV5b6gY";
 const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
 
@@ -13,57 +15,51 @@ interface Student {
   status: string;
 }
 
-// In-memory cache
+// Very short cache to prevent hammering Google on rapid re-searches (10s)
 let cache: { data: Student[]; timestamp: number } | null = null;
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+const CACHE_DURATION = 10 * 1000;
 
 async function fetchStudents(): Promise<Student[]> {
-  // Return cached data if still valid
-  if (cache && Date.now() - cache.timestamp < CACHE_DURATION) {
+  const now = Date.now();
+  if (cache && now - cache.timestamp < CACHE_DURATION) {
     return cache.data;
   }
 
-  try {
-    const response = await fetch(CSV_URL, {
-      next: { revalidate: 300 }, // Cache for 5 minutes
-    });
+  const response = await fetch(CSV_URL, { cache: "no-store" });
 
-    if (!response.ok) {
-      throw new Error(`Failed to fetch sheet: ${response.status}`);
-    }
-
-    const csvText = await response.text();
-    const lines = csvText.trim().split("\n");
-
-    if (lines.length < 2) {
-      throw new Error("Sheet has no data rows");
-    }
-
-    const students: Student[] = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(",").map((c) => c.trim());
-      if (cols.length >= 7) {
-        students.push({
-          rollNumber: cols[0],
-          name: cols[1].charAt(0).toUpperCase() + cols[1].slice(1).toLowerCase(),
-          math: parseInt(cols[2], 10) || 0,
-          science: parseInt(cols[3], 10) || 0,
-          english: parseInt(cols[4], 10) || 0,
-          total: parseInt(cols[5], 10) || 0,
-          status: (cols[6] || "").trim(),
-        });
-      }
-    }
-
-    cache = { data: students, timestamp: Date.now() };
-    return students;
-  } catch (error) {
-    console.error("Error fetching Google Sheet:", error);
-    // Return cached data even if expired, if available
+  if (!response.ok) {
+    // Return stale cache if network fails
     if (cache) return cache.data;
-    throw error;
+    throw new Error(`Failed to fetch sheet: ${response.status}`);
   }
+
+  const csvText = await response.text();
+  const lines = csvText.trim().split("\n");
+
+  if (lines.length < 2) {
+    if (cache) return cache.data;
+    throw new Error("Sheet has no data rows");
+  }
+
+  const students: Student[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim());
+    if (cols.length >= 7) {
+      students.push({
+        rollNumber: cols[0],
+        name: cols[1].charAt(0).toUpperCase() + cols[1].slice(1).toLowerCase(),
+        math: parseInt(cols[2], 10) || 0,
+        science: parseInt(cols[3], 10) || 0,
+        english: parseInt(cols[4], 10) || 0,
+        total: parseInt(cols[5], 10) || 0,
+        status: (cols[6] || "").trim(),
+      });
+    }
+  }
+
+  cache = { data: students, timestamp: Date.now() };
+  return students;
 }
 
 export async function GET(request: Request) {
@@ -147,6 +143,7 @@ export async function GET(request: Request) {
         success: false,
         error: "Failed to fetch student results. Please try again later.",
         results: [],
+        allStudents: [],
         stats: null,
       },
       { status: 500 }
