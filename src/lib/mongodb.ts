@@ -128,7 +128,8 @@ export const jsonDB = {
 
   async createProduct(data: Record<string, unknown>) {
     const db = getJsonDB();
-    const product = { ...data, _id: data.id || `prod_${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const id = (data.id as string) || `prod_${Date.now()}`;
+    const product = { ...data, _id: id, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     db.products.push(product);
     saveJsonDB(db);
     return product;
@@ -136,7 +137,11 @@ export const jsonDB = {
 
   async insertManyProducts(products: Record<string, unknown>[]) {
     const db = getJsonDB();
-    const newProducts = products.map(p => ({ ...p, _id: p.id || `prod_${Date.now()}_${Math.random().toString(36).slice(2)}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
+    const now = Date.now();
+    const newProducts = products.map((p, i) => {
+      const id = (p.id as string) || `prod_${now}_${i}_${Math.random().toString(36).slice(2)}`;
+      return { ...p, _id: id, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    });
     db.products.push(...newProducts);
     saveJsonDB(db);
     return newProducts;
@@ -190,7 +195,8 @@ export const jsonDB = {
 
   async createOrder(data: Record<string, unknown>) {
     const db = getJsonDB();
-    const order = { ...data, _id: data.id || `ord_${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const id = (data.id as string) || `ord_${Date.now()}`;
+    const order = { ...data, _id: id, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     db.orders.push(order);
     saveJsonDB(db);
     return order;

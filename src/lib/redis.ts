@@ -1,23 +1,38 @@
 import Redis from "ioredis";
 
-const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
+const REDIS_URL = process.env.REDIS_URL || "";
 
 class RedisService {
   private client: Redis | null = null;
   private isConnected: boolean = false;
+  private isDisabled: boolean = false;
   private defaultTTL: number = 300; // 5 minutes in seconds
 
+  private checkDisabled(): boolean {
+    if (this.isDisabled) return true;
+    if (!REDIS_URL) {
+      this.isDisabled = true;
+      console.log("⚠️ Redis not configured — caching disabled");
+      return true;
+    }
+    return false;
+  }
+
   async getClient(): Promise<Redis> {
+    if (this.checkDisabled()) {
+      throw new Error("Redis is not configured");
+    }
     if (this.client && this.isConnected) {
       return this.client;
     }
 
     this.client = new Redis(REDIS_URL, {
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: 1,
       retryStrategy(times) {
         const delay = Math.min(times * 200, 2000);
         return delay;
       },
+      connectTimeout: 3000,
       lazyConnect: true,
     });
 
@@ -41,6 +56,7 @@ class RedisService {
   }
 
   async get<T>(key: string): Promise<T | null> {
+    if (this.checkDisabled()) return null;
     try {
       const client = await this.getClient();
       const data = await client.get(key);
@@ -53,6 +69,7 @@ class RedisService {
   }
 
   async set(key: string, data: unknown, ttlSeconds?: number): Promise<void> {
+    if (this.checkDisabled()) return;
     try {
       const client = await this.getClient();
       const ttl = ttlSeconds || this.defaultTTL;
@@ -63,6 +80,7 @@ class RedisService {
   }
 
   async del(key: string): Promise<void> {
+    if (this.checkDisabled()) return;
     try {
       const client = await this.getClient();
       await client.del(key);
@@ -72,6 +90,7 @@ class RedisService {
   }
 
   async invalidatePattern(pattern: string): Promise<void> {
+    if (this.checkDisabled()) return;
     try {
       const client = await this.getClient();
       const keys = await client.keys(pattern);
@@ -84,6 +103,7 @@ class RedisService {
   }
 
   async clear(): Promise<void> {
+    if (this.checkDisabled()) return;
     try {
       const client = await this.getClient();
       await client.flushdb();
