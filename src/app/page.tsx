@@ -16,6 +16,11 @@ import {
   ChevronRight,
   ShoppingCart,
   X,
+  LayoutDashboard,
+  ShoppingBag,
+  ClipboardList,
+  Settings,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +47,9 @@ import StoreHeader from "@/components/shop/store-header";
 import ProductCard, { ProductType } from "@/components/shop/product-card";
 import CartDrawer from "@/components/shop/cart-drawer";
 import Footer from "@/components/shop/footer";
+import DashboardStats from "@/components/admin/dashboard-stats";
+import ProductManagement from "@/components/admin/product-management";
+import OrderManagement from "@/components/admin/order-management";
 
 /* ─────────── Types ─────────── */
 interface CheckoutForm {
@@ -50,6 +58,34 @@ interface CheckoutForm {
   phone: string;
   address: string;
   city: string;
+}
+
+interface AdminStats {
+  totalProducts: number;
+  totalOrders: number;
+  totalRevenue: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+  ordersByStatus: { status: string; count: number }[];
+  productsByCategory: { category: string; count: number }[];
+  recentProducts: {
+    id: string;
+    name: string;
+    price: number;
+    stock: number;
+    category: string;
+    featured: boolean;
+    active: boolean;
+  }[];
+  recentOrders: {
+    id: string;
+    name: string;
+    email: string;
+    total: number;
+    status: string;
+    createdAt: string;
+    items: { name: string; quantity: number; price: number }[];
+  }[];
 }
 
 /* ─────────── Constants ─────────── */
@@ -98,6 +134,12 @@ const SORT_OPTIONS = [
   { value: "rating", label: "Highest Rated" },
 ];
 
+const ADMIN_TABS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "products", label: "Products", icon: ShoppingBag },
+  { id: "orders", label: "Orders", icon: ClipboardList },
+];
+
 /* ─────────── Main Page ─────────── */
 export default function HomePage() {
   /* State */
@@ -106,6 +148,14 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState("newest");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
+  // Admin state
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminTab, setAdminTab] = useState("overview");
+  const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
+  const [adminProducts, setAdminProducts] = useState<unknown[]>([]);
+  const [adminOrders, setAdminOrders] = useState<unknown[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
 
   // Cart drawer
   const [cartOpen, setCartOpen] = useState(false);
@@ -162,6 +212,57 @@ export default function HomePage() {
     }
   }, []);
 
+  /* Fetch admin data */
+  const fetchAdminData = useCallback(async (tab: string) => {
+    setAdminLoading(true);
+    try {
+      const promises: Promise<void>[] = [];
+
+      if (tab === "overview" || !adminStats) {
+        promises.push(
+          fetch("/api/admin/stats")
+            .then((r) => r.json())
+            .then((data) => {
+              if (data.success) {
+                setAdminStats(data.stats);
+                setAdminProducts(data.stats.recentProducts);
+                setAdminOrders(data.stats.recentOrders);
+              }
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (tab === "products" && adminProducts.length === 0) {
+        promises.push(
+          fetch("/api/products?limit=100")
+            .then((r) => r.json())
+            .then((data) => {
+              if (data.success) setAdminProducts(data.products);
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (tab === "orders" && adminOrders.length === 0) {
+        promises.push(
+          fetch("/api/orders")
+            .then((r) => r.json())
+            .then((data) => {
+              if (data.success) setAdminOrders(data.orders);
+            })
+            .catch(() => {})
+        );
+      }
+
+      await Promise.all(promises);
+    } catch {
+      // silent
+    } finally {
+      setAdminLoading(false);
+    }
+  }, [adminStats, adminProducts.length, adminOrders.length]);
+
   /* Seed & fetch on mount */
   useEffect(() => {
     async function init() {
@@ -179,6 +280,11 @@ export default function HomePage() {
   useEffect(() => {
     fetchProducts(sortBy, activeCategory);
   }, [sortBy, activeCategory, fetchProducts]);
+
+  /* Fetch admin data when tab changes */
+  useEffect(() => {
+    if (isAdmin) fetchAdminData(adminTab);
+  }, [isAdmin, adminTab, fetchAdminData]);
 
   /* Scroll to success */
   useEffect(() => {
@@ -199,7 +305,6 @@ export default function HomePage() {
     setCheckoutError("");
 
     try {
-      // Step 1: Process payment
       const payRes = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -213,7 +318,6 @@ export default function HomePage() {
         return;
       }
 
-      // Step 2: Create order
       const orderRes = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -265,357 +369,460 @@ export default function HomePage() {
         }}
       />
 
-      <main className="flex-1">
-        {/* ─── Hero Section ─── */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700">
-          {/* Background decoration */}
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
-            <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full bg-emerald-400/10 blur-3xl" />
-          </div>
-
-          <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32">
-            <div className="max-w-3xl">
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-              >
-                <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/25 backdrop-blur-sm px-3 py-1 text-sm">
-                  <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                  New Collection Available
-                </Badge>
-              </motion.div>
-
-              <motion.h1
-                className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.1 }}
-              >
-                Shop the Latest
-                <span className="block text-emerald-200">Trends</span>
-              </motion.h1>
-
-              <motion.p
-                className="mt-4 max-w-xl text-lg text-emerald-100/90 sm:mt-6"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2 }}
-              >
-                Discover premium products at unbeatable prices. From tech gadgets to fashion essentials — find everything you need.
-              </motion.p>
-
-              <motion.div
-                className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.3 }}
-              >
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Search products..."
-                    className="pl-11 h-12 bg-white/95 backdrop-blur-sm border-0 shadow-lg text-base focus-visible:ring-white/30"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && e.currentTarget.value.trim()) {
-                        scrollToProducts();
-                      }
-                    }}
-                  />
-                </div>
-                <Button
-                  size="lg"
-                  className="h-12 bg-white text-emerald-700 hover:bg-emerald-50 shadow-lg font-semibold px-8"
-                  onClick={scrollToProducts}
-                >
-                  Explore Now
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </motion.div>
-            </div>
-          </div>
-        </section>
-
-        {/* ─── Trust Features Bar ─── */}
-        <section className="border-b border-border/40 bg-muted/30">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 gap-4 py-6 md:grid-cols-4">
-              {TRUST_FEATURES.map((feature, i) => (
-                <motion.div
-                  key={feature.label}
-                  className="flex items-center gap-3"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-                    <feature.icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{feature.label}</p>
-                    <p className="text-xs text-muted-foreground hidden sm:block">{feature.desc}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ─── Featured Products ─── */}
-        <section className="py-12 sm:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <motion.div
-              className="flex items-center justify-between mb-8"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4 }}
-            >
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Sparkles className="h-5 w-5 text-amber-500" />
-                  <span className="text-sm font-semibold uppercase tracking-wider text-amber-600">
-                    Featured
-                  </span>
-                </div>
-                <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                  Trending Products
-                </h2>
-              </div>
-              <Button
-                variant="ghost"
-                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 hidden sm:flex"
-                onClick={scrollToProducts}
-              >
-                View All
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </motion.div>
-
-            {loading ? (
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="space-y-3">
-                    <Skeleton className="aspect-square w-full rounded-xl" />
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
-                    <Skeleton className="h-10 w-full" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {featuredProducts.slice(0, 4).map((product, i) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={i}
-                    onViewDetail={(p) => setDetailProduct(p)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ─── Categories ─── */}
-        <section className="py-12 sm:py-16 bg-muted/30">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <motion.div
-              className="text-center mb-10"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4 }}
-            >
-              <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                Shop by Category
-              </h2>
-              <p className="mt-2 text-muted-foreground">
-                Browse our curated collections across all categories
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
-              {CATEGORIES.map((cat, i) => (
-                <motion.button
-                  key={cat.name}
-                  initial={{ opacity: 0, y: 25 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: i * 0.08 }}
-                  whileHover={{ y: -4 }}
-                  onClick={() => {
-                    setActiveCategory(activeCategory === cat.name ? null : cat.name);
-                    scrollToProducts();
-                  }}
-                  className={`group relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-300 shadow-sm hover:shadow-lg ${
-                    activeCategory === cat.name
-                      ? "ring-2 ring-emerald-500 ring-offset-2"
-                      : ""
-                  }`}
-                >
-                  <div
-                    className={`absolute inset-0 bg-gradient-to-br ${cat.gradient} opacity-90 group-hover:opacity-100 transition-opacity`}
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                  <div className="relative z-10">
-                    <span className="text-4xl mb-3 block drop-shadow">{cat.icon}</span>
-                    <h3 className="text-lg font-bold text-white">{cat.name}</h3>
-                    <p className="mt-1 text-sm text-white/80">{cat.description}</p>
-                    <div className="mt-3 flex items-center gap-1 text-sm font-medium text-white/90 group-hover:text-white">
-                      {cat.count} products
-                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                    </div>
-                  </div>
-                </motion.button>
-              ))}
-            </div>
-
-            {activeCategory && (
-              <motion.div
-                className="mt-6 flex justify-center"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-emerald-600 text-emerald-600 hover:bg-emerald-50"
-                  onClick={() => setActiveCategory(null)}
-                >
-                  <X className="h-3.5 w-3.5 mr-1.5" />
-                  Clear filter: {activeCategory}
-                </Button>
-              </motion.div>
-            )}
-          </div>
-        </section>
-
-        {/* ─── All Products ─── */}
-        <section id="all-products" className="py-12 sm:py-16 scroll-mt-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <motion.div
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4 }}
-            >
-              <div>
-                <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                  {activeCategory ? activeCategory : "All Products"}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {loading ? "Loading..." : `${products.length} products found`}
-                </p>
-              </div>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
+      {/* ─── Admin Toggle Bar ─── */}
+      <div className="border-b border-border/40 bg-muted/30">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-11">
+            <div className="flex items-center gap-2">
+              {isAdmin ? (
+                <>
+                  {ADMIN_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setAdminTab(tab.id)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                        adminTab === tab.id
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      }`}
+                    >
+                      <tab.icon className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">{tab.label}</span>
+                    </button>
                   ))}
-                </SelectContent>
-              </Select>
-            </motion.div>
-
-            {loading ? (
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="space-y-3">
-                    <Skeleton className="aspect-square w-full rounded-xl" />
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
-                    <Skeleton className="h-10 w-full" />
-                  </div>
-                ))}
-              </div>
-            ) : products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted mb-4">
-                  <Search className="h-8 w-8 text-muted-foreground" />
-                </div>
-                <h3 className="text-lg font-semibold">No products found</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Try a different category or sort option
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                {products.map((product, i) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={i}
-                    onViewDetail={(p) => setDetailProduct(p)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ─── Order Success ─── */}
-        <AnimatePresence>
-          {orderSuccess && (
-            <motion.section
-              ref={successRef}
-              className="py-12 sm:py-16 bg-emerald-50"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.5 }}
+                </>
+              ) : null}
+            </div>
+            <Button
+              variant={isAdmin ? "default" : "ghost"}
+              size="sm"
+              className={`text-xs h-8 ${isAdmin ? "bg-foreground text-background hover:bg-foreground/90" : "hover:bg-muted"}`}
+              onClick={() => {
+                setIsAdmin(!isAdmin);
+                if (!isAdmin) setAdminTab("overview");
+              }}
             >
-              <div className="mx-auto max-w-lg px-4 sm:px-6">
-                <motion.div
-                  className="text-center space-y-4"
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.5, delay: 0.2 }}
-                >
-                  <motion.div
-                    className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100"
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 200,
-                      damping: 15,
-                      delay: 0.3,
-                    }}
-                  >
-                    <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-                  </motion.div>
-                  <div>
-                    <h2 className="text-2xl font-bold text-emerald-800">
-                      Order Placed Successfully!
-                    </h2>
-                    <p className="mt-2 text-emerald-700">
-                      Thank you for your purchase. Your order has been confirmed.
-                    </p>
-                  </div>
-                  <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-2 text-sm font-medium text-emerald-800">
-                    Order ID: {orderId.slice(0, 8).toUpperCase()}
-                  </div>
-                  <p className="text-sm text-emerald-600/80">
-                    You will receive a confirmation email shortly.
-                  </p>
-                  <Button
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    onClick={() => setOrderSuccess(false)}
-                  >
-                    Continue Shopping
-                  </Button>
-                </motion.div>
+              {isAdmin ? (
+                <>
+                  <LogOut className="h-3.5 w-3.5 mr-1.5" />
+                  Exit Admin
+                </>
+              ) : (
+                <>
+                  <Settings className="h-3.5 w-3.5 mr-1.5" />
+                  Admin Panel
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <main className="flex-1">
+        <AnimatePresence mode="wait">
+          {isAdmin ? (
+            /* ═══════════ ADMIN DASHBOARD ═══════════ */
+            <motion.section
+              key="admin"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.3 }}
+              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
+            >
+              <div className="mb-6">
+                <h1 className="text-2xl sm:text-3xl font-bold">Admin Dashboard</h1>
+                <p className="text-muted-foreground mt-1">Manage your store products and orders</p>
               </div>
+
+              {adminLoading && !adminStats && !adminProducts.length && !adminOrders.length ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="space-y-2">
+                        <Skeleton className="h-28 w-full rounded-xl" />
+                      </div>
+                    ))}
+                  </div>
+                  <Skeleton className="h-64 w-full rounded-xl" />
+                </div>
+              ) : (
+                <>
+                  {adminTab === "overview" && adminStats && (
+                    <DashboardStats stats={adminStats} />
+                  )}
+
+                  {adminTab === "products" && (
+                    <ProductManagement initialProducts={adminProducts as Parameters<typeof ProductManagement>[0]["initialProducts"]} />
+                  )}
+
+                  {adminTab === "orders" && (
+                    <OrderManagement initialOrders={adminOrders as Parameters<typeof OrderManagement>[0]["initialOrders"]} />
+                  )}
+                </>
+              )}
             </motion.section>
+          ) : (
+            /* ═══════════ STORE FRONT ═══════════ */
+            <motion.div
+              key="store"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              {/* ─── Hero Section ─── */}
+              <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700">
+                {/* Background decoration */}
+                <div className="absolute inset-0 overflow-hidden">
+                  <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
+                  <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full bg-emerald-400/10 blur-3xl" />
+                </div>
+
+                <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32">
+                  <div className="max-w-3xl">
+                    <motion.div
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6 }}
+                    >
+                      <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/25 backdrop-blur-sm px-3 py-1 text-sm">
+                        <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                        New Collection Available
+                      </Badge>
+                    </motion.div>
+
+                    <motion.h1
+                      className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl"
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: 0.1 }}
+                    >
+                      Shop the Latest
+                      <span className="block text-emerald-200">Trends</span>
+                    </motion.h1>
+
+                    <motion.p
+                      className="mt-4 max-w-xl text-lg text-emerald-100/90 sm:mt-6"
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: 0.2 }}
+                    >
+                      Discover premium products at unbeatable prices. From tech gadgets to fashion essentials — find everything you need.
+                    </motion.p>
+
+                    <motion.div
+                      className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: 0.3 }}
+                    >
+                      <div className="relative flex-1 max-w-md">
+                        <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          placeholder="Search products..."
+                          className="pl-11 h-12 bg-white/95 backdrop-blur-sm border-0 shadow-lg text-base focus-visible:ring-white/30"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && e.currentTarget.value.trim()) {
+                              scrollToProducts();
+                            }
+                          }}
+                        />
+                      </div>
+                      <Button
+                        size="lg"
+                        className="h-12 bg-white text-emerald-700 hover:bg-emerald-50 shadow-lg font-semibold px-8"
+                        onClick={scrollToProducts}
+                      >
+                        Explore Now
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </motion.div>
+                  </div>
+                </div>
+              </section>
+
+              {/* ─── Trust Features Bar ─── */}
+              <section className="border-b border-border/40 bg-muted/30">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                  <div className="grid grid-cols-2 gap-4 py-6 md:grid-cols-4">
+                    {TRUST_FEATURES.map((feature, i) => (
+                      <motion.div
+                        key={feature.label}
+                        className="flex items-center gap-3"
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
+                      >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                          <feature.icon className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{feature.label}</p>
+                          <p className="text-xs text-muted-foreground hidden sm:block">{feature.desc}</p>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              {/* ─── Featured Products ─── */}
+              <section className="py-12 sm:py-16">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                  <motion.div
+                    className="flex items-center justify-between mb-8"
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Sparkles className="h-5 w-5 text-amber-500" />
+                        <span className="text-sm font-semibold uppercase tracking-wider text-amber-600">
+                          Featured
+                        </span>
+                      </div>
+                      <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
+                        Trending Products
+                      </h2>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 hidden sm:flex"
+                      onClick={scrollToProducts}
+                    >
+                      View All
+                      <ChevronRight className="ml-1 h-4 w-4" />
+                    </Button>
+                  </motion.div>
+
+                  {loading ? (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <div key={i} className="space-y-3">
+                          <Skeleton className="aspect-square w-full rounded-xl" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-1/2" />
+                          <Skeleton className="h-10 w-full" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                      {featuredProducts.slice(0, 4).map((product, i) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          index={i}
+                          onViewDetail={(p) => setDetailProduct(p)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ─── Categories ─── */}
+              <section className="py-12 sm:py-16 bg-muted/30">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                  <motion.div
+                    className="text-center mb-10"
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
+                      Shop by Category
+                    </h2>
+                    <p className="mt-2 text-muted-foreground">
+                      Browse our curated collections across all categories
+                    </p>
+                  </motion.div>
+
+                  <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+                    {CATEGORIES.map((cat, i) => (
+                      <motion.button
+                        key={cat.name}
+                        initial={{ opacity: 0, y: 25 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.4, delay: i * 0.08 }}
+                        whileHover={{ y: -4 }}
+                        onClick={() => {
+                          setActiveCategory(activeCategory === cat.name ? null : cat.name);
+                          scrollToProducts();
+                        }}
+                        className={`group relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-300 shadow-sm hover:shadow-lg ${
+                          activeCategory === cat.name
+                            ? "ring-2 ring-emerald-500 ring-offset-2"
+                            : ""
+                        }`}
+                      >
+                        <div
+                          className={`absolute inset-0 bg-gradient-to-br ${cat.gradient} opacity-90 group-hover:opacity-100 transition-opacity`}
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                        <div className="relative z-10">
+                          <span className="text-4xl mb-3 block drop-shadow">{cat.icon}</span>
+                          <h3 className="text-lg font-bold text-white">{cat.name}</h3>
+                          <p className="mt-1 text-sm text-white/80">{cat.description}</p>
+                          <div className="mt-3 flex items-center gap-1 text-sm font-medium text-white/90 group-hover:text-white">
+                            {cat.count} products
+                            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                          </div>
+                        </div>
+                      </motion.button>
+                    ))}
+                  </div>
+
+                  {activeCategory && (
+                    <motion.div
+                      className="mt-6 flex justify-center"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                    >
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-emerald-600 text-emerald-600 hover:bg-emerald-50"
+                        onClick={() => setActiveCategory(null)}
+                      >
+                        <X className="h-3.5 w-3.5 mr-1.5" />
+                        Clear filter: {activeCategory}
+                      </Button>
+                    </motion.div>
+                  )}
+                </div>
+              </section>
+
+              {/* ─── All Products ─── */}
+              <section id="all-products" className="py-12 sm:py-16 scroll-mt-20">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                  <motion.div
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8"
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    <div>
+                      <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
+                        {activeCategory ? activeCategory : "All Products"}
+                      </h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {loading ? "Loading..." : `${products.length} products found`}
+                      </p>
+                    </div>
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                      <SelectTrigger className="w-full sm:w-[200px]">
+                        <SelectValue placeholder="Sort by" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SORT_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </motion.div>
+
+                  {loading ? (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                      {Array.from({ length: 8 }).map((_, i) => (
+                        <div key={i} className="space-y-3">
+                          <Skeleton className="aspect-square w-full rounded-xl" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-1/2" />
+                          <Skeleton className="h-10 w-full" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : products.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted mb-4">
+                        <Search className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-lg font-semibold">No products found</h3>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Try a different category or sort option
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+                      {products.map((product, i) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          index={i}
+                          onViewDetail={(p) => setDetailProduct(p)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ─── Order Success ─── */}
+              <AnimatePresence>
+                {orderSuccess && (
+                  <motion.section
+                    ref={successRef}
+                    className="py-12 sm:py-16 bg-emerald-50"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    <div className="mx-auto max-w-lg px-4 sm:px-6">
+                      <motion.div
+                        className="text-center space-y-4"
+                        initial={{ scale: 0.8, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.5, delay: 0.2 }}
+                      >
+                        <motion.div
+                          className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100"
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 200,
+                            damping: 15,
+                            delay: 0.3,
+                          }}
+                        >
+                          <CheckCircle2 className="h-10 w-10 text-emerald-600" />
+                        </motion.div>
+                        <div>
+                          <h2 className="text-2xl font-bold text-emerald-800">
+                            Order Placed Successfully!
+                          </h2>
+                          <p className="mt-2 text-emerald-700">
+                            Thank you for your purchase. Your order has been confirmed.
+                          </p>
+                        </div>
+                        <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-2 text-sm font-medium text-emerald-800">
+                          Order ID: {orderId.slice(0, 8).toUpperCase()}
+                        </div>
+                        <p className="text-sm text-emerald-600/80">
+                          You will receive a confirmation email shortly.
+                        </p>
+                        <Button
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                          onClick={() => setOrderSuccess(false)}
+                        >
+                          Continue Shopping
+                        </Button>
+                      </motion.div>
+                    </div>
+                  </motion.section>
+                )}
+              </AnimatePresence>
+            </motion.div>
           )}
         </AnimatePresence>
       </main>
