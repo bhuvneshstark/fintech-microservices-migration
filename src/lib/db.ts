@@ -1,60 +1,33 @@
-import fs from "fs";
-import path from "path";
-
-const DB_PATH = path.join(process.cwd(), "db", "data.json");
+// Pure in-memory database - no filesystem operations
+// Data persists as long as the server process is running
 
 interface CacheEntry {
   data: unknown;
   expiry: number;
 }
 
+const store: Record<string, unknown[]> = {
+  users: [],
+  transactions: [],
+  payments: [],
+  auditLogs: [],
+  serviceHealth: [],
+  walletTransactions: [],
+  moneyRequests: [],
+};
+
 const cache = new Map<string, CacheEntry>();
 const CACHE_TTL = 5000; // 5 seconds
-
-function ensureDbFile(): void {
-  const dir = path.dirname(DB_PATH);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  if (!fs.existsSync(DB_PATH)) {
-    const initialData: Record<string, unknown[]> = {
-      users: [],
-      transactions: [],
-      payments: [],
-      auditLogs: [],
-      serviceHealth: [],
-      walletTransactions: [],
-      moneyRequests: [],
-    };
-    fs.writeFileSync(DB_PATH, JSON.stringify(initialData, null, 2));
-  }
-}
-
-function readDb(): Record<string, unknown[]> {
-  ensureDbFile();
-  const raw = fs.readFileSync(DB_PATH, "utf-8");
-  return JSON.parse(raw);
-}
-
-function writeDb(data: Record<string, unknown[]>): void {
-  ensureDbFile();
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
-}
-
-function getCacheKey(collection: string, query?: string): string {
-  return `${collection}:${query || "all"}`;
-}
 
 // ─── CRUD Operations ───────────────────────────────
 
 function findAll<T>(collection: string): T[] {
-  const cacheKey = getCacheKey(collection);
+  const cacheKey = `${collection}:all`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiry > Date.now()) {
     return cached.data as T[];
   }
-  const data = readDb();
-  const items = (data[collection] || []) as T[];
+  const items = (store[collection] || []) as T[];
   cache.set(cacheKey, { data: items, expiry: Date.now() + CACHE_TTL });
   return items;
 }
@@ -65,65 +38,52 @@ function findById<T extends { id: string }>(collection: string, id: string): T |
 }
 
 function insert<T extends { id: string }>(collection: string, item: T): T {
-  const data = readDb();
-  if (!data[collection]) data[collection] = [];
-  (data[collection] as T[]).push(item);
-  writeDb(data);
+  if (!store[collection]) store[collection] = [];
+  (store[collection] as T[]).push(item);
   invalidateCache(collection);
   return item;
 }
 
 function insertMany<T extends { id: string }>(collection: string, items: T[]): T[] {
-  const data = readDb();
-  if (!data[collection]) data[collection] = [];
-  (data[collection] as T[]).push(...items);
-  writeDb(data);
+  if (!store[collection]) store[collection] = [];
+  (store[collection] as T[]).push(...items);
   invalidateCache(collection);
   return items;
 }
 
 function update<T extends { id: string }>(collection: string, id: string, updates: Partial<T>): T | undefined {
-  const data = readDb();
-  const items = (data[collection] || []) as T[];
+  const items = (store[collection] || []) as T[];
   const index = items.findIndex((item) => item.id === id);
   if (index === -1) return undefined;
   items[index] = { ...items[index], ...updates };
-  data[collection] = items;
-  writeDb(data);
+  store[collection] = items;
   invalidateCache(collection);
   return items[index];
 }
 
 function remove(collection: string, id: string): boolean {
-  const data = readDb();
-  const items = data[collection] || [];
+  const items = store[collection] || [];
   const index = items.findIndex((item: { id: string }) => item.id === id);
   if (index === -1) return false;
   items.splice(index, 1);
-  data[collection] = items;
-  writeDb(data);
+  store[collection] = items;
   invalidateCache(collection);
   return true;
 }
 
 function clearCollection(collection: string): void {
-  const data = readDb();
-  data[collection] = [];
-  writeDb(data);
+  store[collection] = [];
   invalidateCache(collection);
 }
 
 function clearAll(): void {
-  const initialData: Record<string, unknown[]> = {
-    users: [],
-    transactions: [],
-    payments: [],
-    auditLogs: [],
-    serviceHealth: [],
-    walletTransactions: [],
-    moneyRequests: [],
-  };
-  writeDb(initialData);
+  store.users = [];
+  store.transactions = [];
+  store.payments = [];
+  store.auditLogs = [];
+  store.serviceHealth = [];
+  store.walletTransactions = [];
+  store.moneyRequests = [];
   cache.clear();
 }
 
@@ -161,6 +121,10 @@ function invalidateCache(collection?: string): void {
   }
 }
 
+function readDb(): Record<string, unknown[]> {
+  return { ...store };
+}
+
 export const db = {
   findAll,
   findById,
@@ -175,5 +139,5 @@ export const db = {
   paginate,
   invalidateCache,
   readDb,
-  writeDb,
+  writeDb: () => {}, // no-op for in-memory
 };
