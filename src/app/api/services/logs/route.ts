@@ -1,20 +1,25 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import prisma from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const auditLogs = db.findAll<Record<string, unknown>>("auditLogs");
+    const logs = await prisma.auditLog.findMany({
+      orderBy: { timestamp: "desc" },
+      take: 50,
+    });
 
-    const logs = auditLogs.map((log) => ({
-      id: log.id,
-      service: log.service,
-      action: log.action,
-      userId: log.userId,
-      details: log.details,
-      timestamp: log.timestamp,
-    }));
-
-    return NextResponse.json({ success: true, logs, total: logs.length });
+    return NextResponse.json({
+      success: true,
+      logs: logs.map((l) => ({
+        id: l.id,
+        service: l.service,
+        action: l.action,
+        userId: l.userId,
+        details: l.details,
+        timestamp: l.timestamp.toISOString(),
+      })),
+      total: logs.length,
+    });
   } catch (error) {
     return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
   }

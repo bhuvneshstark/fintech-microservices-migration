@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { generateId } from "@/lib/utils";
+import prisma from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,69 +10,39 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "userId is required" }, { status: 400 });
     }
 
-    const user = db.findById<Record<string, unknown>>("users", userId);
+    const user = await prisma.finUser.findUnique({ where: { id: userId } });
     if (!user) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }
 
-    const allUsers = db.findAll<Record<string, unknown>>("users");
-    const walletTransactions = db.findAll<Record<string, unknown>>("walletTransactions")
-      .filter((wt) => wt.userId === userId)
-      .sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+    const walletTransactions = await prisma.walletTransaction.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
 
-    const moneyRequests = db.findAll<Record<string, unknown>>("moneyRequests")
-      .filter((mr) => mr.toUserId === userId || mr.fromUserId === userId)
-      .sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+    const moneyRequests = await prisma.moneyRequest.findMany({
+      where: { OR: [{ toUserId: userId }, { fromUserId: userId }] },
+      orderBy: { createdAt: "desc" },
+    });
 
     const pendingRequests = moneyRequests.filter((mr) => mr.status === "pending");
-    const recentActivity = walletTransactions.slice(0, 5);
 
     return NextResponse.json({
       success: true,
-      balance: user.walletBalance as number,
+      balance: user.walletBalance,
       userId,
-      activity: recentActivity.map((wa) => ({
-        id: wa.id,
-        type: wa.type,
-        amount: wa.amount,
-        description: wa.description,
-        method: wa.method,
-        createdAt: wa.createdAt,
-        balance: wa.balance,
+      activity: walletTransactions.slice(0, 5).map((w) => ({
+        id: w.id, type: w.type, amount: w.amount, description: w.description,
+        method: w.method, createdAt: w.createdAt.toISOString(), balance: w.balance,
       })),
-      walletTransactions: walletTransactions.map((wa) => ({
-        id: wa.id,
-        type: wa.type,
-        amount: wa.amount,
-        description: wa.description,
-        method: wa.method,
-        createdAt: wa.createdAt,
-        balance: wa.balance,
-      })),
-      moneyRequests: moneyRequests.map((mr) => ({
-        id: mr.id,
-        fromUserId: mr.fromUserId,
-        toUserId: mr.toUserId,
-        amount: mr.amount,
-        description: mr.description,
-        status: mr.status,
-        createdAt: mr.createdAt,
+      walletTransactions: walletTransactions.map((w) => ({
+        id: w.id, type: w.type, amount: w.amount, description: w.description,
+        method: w.method, createdAt: w.createdAt.toISOString(), balance: w.balance,
       })),
       pendingRequests: pendingRequests.map((mr) => ({
-        id: mr.id,
-        fromUserId: mr.fromUserId,
-        toUserId: mr.toUserId,
-        amount: mr.amount,
-        description: mr.description,
-        status: mr.status,
-        createdAt: mr.createdAt,
-      })),
-      allUsers: allUsers.map((u) => ({
-        id: u.id,
-        name: u.name,
-        bank: u.bank,
-        accountLast4: u.accountLast4,
-        status: u.status,
+        id: mr.id, fromUserId: mr.fromUserId, toUserId: mr.toUserId,
+        amount: mr.amount, description: mr.description, status: mr.status,
+        createdAt: mr.createdAt.toISOString(),
       })),
     });
   } catch (error) {
@@ -100,112 +69,70 @@ export async function POST(req: NextRequest) {
     const validMethods = ["upi", "bank_transfer", "wallet"];
     const paymentMethod = validMethods.includes(method) ? method : "upi";
 
-    // Find both users
-    const allUsers = db.readDb();
-    const usersArr = (allUsers.users || []) as Array<Record<string, unknown>>;
-    const senderIndex = usersArr.findIndex((u) => u.id === fromUserId);
-    const receiverIndex = usersArr.findIndex((u) => u.id === toUserId);
+    // Use Prisma transaction for atomic balance updates
+    const result = await prisma.$transaction(async (tx) => {
+      const sender = await tx.finUser.findUnique({ where: { id: fromUserId } });
+      const receiver = await tx.finUser.findUnique({ where: { id: toUserId } });
 
-    if (senderIndex === -1) {
-      return NextResponse.json({ success: false, error: "Sender not found" }, { status: 404 });
-    }
-    if (receiverIndex === -1) {
-      return NextResponse.json({ success: false, error: "Recipient not found" }, { status: 404 });
-    }
+      if (!sender) throw new Error("Sender not found");
+      if (!receiver) throw new Error("Recipient not found");
+      if (sender.status !== "active") throw new Error("Sender account is not active");
+      if (receiver.status !== "active") throw new Error("Recipient account is not active");
+      if (sender.walletBalance < amount) {
+        throw new Error(`Insufficient balance. You have ₹${sender.walletBalance.toLocaleString("en-IN")}`);
+      }
 
-    const sender = usersArr[senderIndex];
-    const receiver = usersArr[receiverIndex];
+      const transferAmount = Math.round(Number(amount) * 100) / 100;
+      const newSenderBalance = Math.round((sender.walletBalance - transferAmount) * 100) / 100;
+      const newReceiverBalance = Math.round((receiver.walletBalance + transferAmount) * 100) / 100;
 
-    // Validate both users are active
-    if (sender.status !== "active") {
-      return NextResponse.json({ success: false, error: "Sender account is not active" }, { status: 400 });
-    }
-    if (receiver.status !== "active") {
-      return NextResponse.json({ success: false, error: "Recipient account is not active" }, { status: 400 });
-    }
+      // Update balances atomically
+      await tx.finUser.update({ where: { id: fromUserId }, data: { walletBalance: newSenderBalance } });
+      await tx.finUser.update({ where: { id: toUserId }, data: { walletBalance: newReceiverBalance } });
 
-    // Check sufficient balance
-    const senderBalance = (sender.walletBalance as number) || 0;
-    if (senderBalance < amount) {
-      return NextResponse.json(
-        { success: false, error: `Insufficient balance. You have ₹${senderBalance.toLocaleString("en-IN")}` },
-        { status: 400 }
-      );
-    }
+      // Create transaction record
+      const referenceId = `ref_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 8)}`;
+      const transaction = await tx.finTransaction.create({
+        data: {
+          userId: fromUserId, type: "transfer", amount: transferAmount,
+          currency: "INR", status: "completed",
+          fromBank: sender.bank, fromAccount: `****${sender.accountLast4}`,
+          toBank: receiver.bank, toAccount: `****${receiver.accountLast4}`,
+          description: description || `Transfer to ${receiver.name}`,
+          referenceId,
+        },
+      });
 
-    const transferAmount = Math.round(Number(amount) * 100) / 100;
-    const newSenderBalance = Math.round((senderBalance - transferAmount) * 100) / 100;
-    const newReceiverBalance = Math.round(((receiver.walletBalance as number) + transferAmount) * 100) / 100;
+      // Create wallet transactions
+      await tx.walletTransaction.create({
+        data: {
+          userId: fromUserId, type: "debit", amount: transferAmount,
+          description: description || `Transfer to ${receiver.name}`,
+          referenceTxnId: transaction.id, method: paymentMethod, balance: newSenderBalance,
+        },
+      });
+      await tx.walletTransaction.create({
+        data: {
+          userId: toUserId, type: "credit", amount: transferAmount,
+          description: description || `Received from ${sender.name}`,
+          referenceTxnId: transaction.id, method: paymentMethod, balance: newReceiverBalance,
+        },
+      });
 
-    // Update sender balance
-    db.update("users", fromUserId, { walletBalance: newSenderBalance });
-    // Update receiver balance
-    db.update("users", toUserId, { walletBalance: newReceiverBalance });
+      // Audit log
+      await tx.auditLog.create({
+        data: {
+          service: "payment-service", action: "transfer.execute", userId: fromUserId,
+          details: `Transferred ₹${transferAmount.toLocaleString("en-IN")} to ${receiver.name} via ${paymentMethod}`,
+        },
+      });
 
-    // Create transaction record
-    const transactionId = generateId("txn");
-    const transaction = {
-      id: transactionId,
-      userId: fromUserId,
-      type: "transfer",
-      amount: transferAmount,
-      currency: "INR",
-      status: "completed",
-      from: { bank: sender.bank as string, account: `****${sender.accountLast4 as string}` },
-      to: { bank: receiver.bank as string, account: `****${receiver.accountLast4 as string}` },
-      description: description || `Transfer to ${receiver.name as string}`,
-      referenceId: generateId("ref"),
-      createdAt: new Date().toISOString(),
-    };
-    db.insert("transactions", transaction);
-
-    // Create sender wallet transaction (debit)
-    const senderWalletTxn = {
-      id: generateId("wtx"),
-      userId: fromUserId,
-      type: "debit",
-      amount: transferAmount,
-      currency: "INR",
-      description: description || `Transfer to ${receiver.name as string}`,
-      referenceTxnId: transactionId,
-      method: paymentMethod,
-      createdAt: new Date().toISOString(),
-      balance: newSenderBalance,
-    };
-    db.insert("walletTransactions", senderWalletTxn);
-
-    // Create receiver wallet transaction (credit)
-    const receiverWalletTxn = {
-      id: generateId("wtx"),
-      userId: toUserId,
-      type: "credit",
-      amount: transferAmount,
-      currency: "INR",
-      description: description || `Received from ${sender.name as string}`,
-      referenceTxnId: transactionId,
-      method: paymentMethod,
-      createdAt: new Date().toISOString(),
-      balance: newReceiverBalance,
-    };
-    db.insert("walletTransactions", receiverWalletTxn);
-
-    // Add audit log
-    db.insert("auditLogs", {
-      id: generateId("log"),
-      service: "payment-service",
-      action: "transfer.execute",
-      userId: fromUserId,
-      details: `Transferred ₹${transferAmount.toLocaleString("en-IN")} to ${receiver.name as string} via ${paymentMethod}`,
-      timestamp: new Date().toISOString(),
+      return { senderBalance: newSenderBalance, receiverBalance: newReceiverBalance, transaction };
     });
 
-    return NextResponse.json({
-      success: true,
-      transaction,
-      senderBalance: newSenderBalance,
-      receiverBalance: newReceiverBalance,
-    });
+    return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

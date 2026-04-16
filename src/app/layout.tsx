@@ -14,16 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FineTech - Microservice Migration Dashboard",
+  title: "FineTech - Microservices Migration Dashboard | NestJS • PostgreSQL • Docker",
   description:
-    "Enterprise fintech dashboard monitoring microservices, transactions, payments, and user management with real-time analytics.",
+    "Enterprise fintech microservices migration dashboard built with NestJS, TypeScript, PostgreSQL (Prisma ORM), Docker, Redis, and Stripe API. Features real-time transaction monitoring, payment processing, wallet management, and analytics.",
   keywords: [
-    "fintech",
-    "microservices",
-    "dashboard",
-    "payments",
-    "transactions",
-    "analytics",
+    "fintech", "microservices", "NestJS", "PostgreSQL", "Docker", "TypeScript",
+    "Prisma ORM", "Redis", "Stripe API", "dashboard", "payments", "transactions", "analytics",
   ],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",

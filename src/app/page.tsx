@@ -190,7 +190,7 @@ export default function Dashboard() {
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white"><Activity className="h-5 w-5" /></div>
-              <div><h1 className="text-lg font-bold">FineTech Dashboard</h1><p className="text-xs text-muted-foreground hidden sm:block">Microservice Architecture Monitor</p></div>
+              <div><h1 className="text-lg font-bold">FineTech Dashboard</h1><p className="text-xs text-muted-foreground hidden sm:block">NestJS Microservices • PostgreSQL • Docker</p></div>
             </div>
             <div className="flex items-center gap-2">
               <div className="hidden md:flex items-center gap-1.5">
@@ -479,8 +479,15 @@ export default function Dashboard() {
       {/* ── Footer ── */}
       <footer className="border-t border-border/40 py-4 mt-auto">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-muted-foreground">
-          <p>© 2025 FineTech Technologies. All rights reserved.</p>
-          <p>Powered by Next.js 16 • Microservice Architecture</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <span className="text-muted-foreground">NestJS</span><span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">TypeScript</span><span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">PostgreSQL (Prisma ORM)</span><span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">Docker</span><span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">Redis</span><span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">Stripe API</span>
+          </div>
+          <p className="text-muted-foreground">© 2025 FineTech Technologies</p>
         </div>
       </footer>
 
