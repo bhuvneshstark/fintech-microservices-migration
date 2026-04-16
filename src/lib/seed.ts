@@ -60,7 +60,7 @@ function randomAccountLast4(): string {
 }
 
 export function generateSeedData() {
-  // ─── Users ─────────────────────────────────────
+  // ─── Users (with walletBalance) ────────────────
   const users = INDIAN_NAMES.map((name, index) => {
     const firstName = name.split(" ")[0].toLowerCase();
     const lastName = name.split(" ")[1].toLowerCase();
@@ -75,6 +75,7 @@ export function generateSeedData() {
       accountLast4: randomAccountLast4(),
       kycVerified: Math.random() > 0.2,
       status: Math.random() > 0.15 ? "active" : "suspended",
+      walletBalance: index === 0 ? 250000 : randomAmount(5000, 500000),
       createdAt,
       updatedAt: createdAt,
     };
@@ -124,6 +125,91 @@ export function generateSeedData() {
   }
   payments.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
+  // ─── Wallet Transactions ───────────────────────
+  const walletTransactions: Array<{
+    id: string; userId: string; type: "credit" | "debit";
+    amount: number; currency: string; description: string;
+    referenceTxnId: string; method: "upi" | "bank_transfer" | "wallet";
+    createdAt: string; balance: number;
+  }> = [];
+
+  const walletDescriptions = [
+    "Salary credit", "Freelance payment received", "UPI transfer sent",
+    "Rent payment", "Electricity bill", "Cashback reward",
+    "Refund received", "Online purchase", "Food delivery payment",
+    "Insurance premium", "Mobile recharge", "Gas bill payment",
+  ];
+  const walletMethods: Array<"upi" | "bank_transfer" | "wallet"> = ["upi", "bank_transfer", "wallet"];
+
+  for (const user of users) {
+    let balance = user.walletBalance;
+    const numEntries = 3 + Math.floor(Math.random() * 5); // 3-7 entries per user
+    for (let j = 0; j < numEntries; j++) {
+      const type = Math.random() > 0.5 ? "credit" as const : "debit" as const;
+      const amount = randomAmount(100, 20000);
+      if (type === "debit" && balance < amount) continue;
+      balance = type === "credit" ? balance + amount : balance - amount;
+      const createdAt = randomDate(60);
+      walletTransactions.push({
+        id: generateId("wtx"),
+        userId: user.id,
+        type,
+        amount,
+        currency: "INR",
+        description: randomItem(walletDescriptions),
+        referenceTxnId: generateId("ref"),
+        method: randomItem(walletMethods),
+        createdAt,
+        balance: Math.round(balance * 100) / 100,
+      });
+    }
+  }
+  walletTransactions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  // ─── Money Requests ────────────────────────────
+  const moneyRequests = [
+    {
+      id: generateId("mrq"),
+      fromUserId: users[1].id,  // Priya requesting from Arjun
+      toUserId: users[0].id,
+      amount: 5000,
+      currency: "INR",
+      description: "Trip expenses split",
+      status: "pending",
+      createdAt: randomDate(7),
+    },
+    {
+      id: generateId("mrq"),
+      fromUserId: users[2].id,  // Rahul requesting from Arjun
+      toUserId: users[0].id,
+      amount: 12000,
+      currency: "INR",
+      description: "Dinner and movie last weekend",
+      status: "pending",
+      createdAt: randomDate(3),
+    },
+    {
+      id: generateId("mrq"),
+      fromUserId: users[0].id,  // Arjun requesting from Vikram
+      toUserId: users[4].id,
+      amount: 3500,
+      currency: "INR",
+      description: "Shared cab fare",
+      status: "pending",
+      createdAt: randomDate(2),
+    },
+    {
+      id: generateId("mrq"),
+      fromUserId: users[5].id,  // Sneha requesting from Arjun
+      toUserId: users[0].id,
+      amount: 8000,
+      currency: "INR",
+      description: "Birthday gift contribution",
+      status: "pending",
+      createdAt: randomDate(5),
+    },
+  ];
+
   // ─── Service Health ────────────────────────────
   const services = [
     { service: "api-gateway", port: 3001 },
@@ -161,6 +247,8 @@ export function generateSeedData() {
     users,
     transactions,
     payments,
+    walletTransactions,
+    moneyRequests,
     serviceHealth,
     auditLogs,
   };

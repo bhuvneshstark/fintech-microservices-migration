@@ -23,6 +23,8 @@ function ensureDbFile(): void {
       payments: [],
       auditLogs: [],
       serviceHealth: [],
+      walletTransactions: [],
+      moneyRequests: [],
     };
     fs.writeFileSync(DB_PATH, JSON.stringify(initialData, null, 2));
   }
@@ -118,6 +120,8 @@ function clearAll(): void {
     payments: [],
     auditLogs: [],
     serviceHealth: [],
+    walletTransactions: [],
+    moneyRequests: [],
   };
   writeDb(initialData);
   cache.clear();

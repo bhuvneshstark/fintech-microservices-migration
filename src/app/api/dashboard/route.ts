@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 
 export async function GET() {
   try {
-    const users = db.findAll<{ id: string; status: string }>("users");
+    const users = db.findAll<{ id: string; status: string; walletBalance: number; name: string; role: string }>("users");
     const transactions = db.findAll<{ id: string; amount: number; status: string; createdAt: string }>("transactions");
     const payments = db.findAll<{ id: string; amount: number; status: string; createdAt: string }>("payments");
     const serviceHealth = db.findAll<{ service: string; status: string; uptime: number; responseTime: number }>("serviceHealth");
@@ -30,6 +30,19 @@ export async function GET() {
       responseTime: s.responseTime,
     }));
 
+    // ─── Wallet & Money Request Data (for current user = first admin) ───
+    const currentUser = users.find((u) => u.role === "admin") || users[0];
+
+    const walletTransactions = db.findAll<Record<string, unknown>>("walletTransactions")
+      .filter((wt) => wt.userId === currentUser.id)
+      .sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+
+    const moneyRequests = db.findAll<Record<string, unknown>>("moneyRequests")
+      .filter((mr) => mr.toUserId === currentUser.id || mr.fromUserId === currentUser.id);
+
+    const pendingRequests = moneyRequests.filter((mr) => mr.status === "pending");
+    const recentWalletActivity = walletTransactions.slice(0, 5);
+
     return NextResponse.json({
       success: true,
       stats: {
@@ -43,6 +56,21 @@ export async function GET() {
       },
       recentActivity,
       serviceUptime,
+      currentWallet: {
+        balance: currentUser.walletBalance || 0,
+        userId: currentUser.id,
+        name: currentUser.name,
+      },
+      pendingRequests: pendingRequests.length,
+      recentWalletActivity: recentWalletActivity.map((wa) => ({
+        id: wa.id,
+        type: wa.type,
+        amount: wa.amount,
+        description: wa.description,
+        method: wa.method,
+        createdAt: wa.createdAt,
+        balance: wa.balance,
+      })),
     });
   } catch (error) {
     return NextResponse.json({ success: false, error: String(error) }, { status: 500 });

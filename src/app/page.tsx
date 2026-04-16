@@ -8,9 +8,12 @@ import {
   ChevronRight, Filter, Download, AlertCircle, CheckCircle2,
   XCircle, Clock, IndianRupee, Wallet, ArrowRightLeft,
   BarChart3, PieChart, LineChart, MoreHorizontal, Search,
+  Send, QrCode, Banknote, Landmark, HandCoins, ArrowUpLeft,
+  ArrowDownLeft, Copy, Check, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   LineChart as RechartsLine, Line, BarChart, Bar, PieChart as RechartsPie, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
@@ -80,6 +84,16 @@ interface Analytics {
   serviceLatency: { service: string; responseTime: number }[];
 }
 
+interface WalletActivity {
+  id: string; type: "credit" | "debit"; amount: number;
+  description: string; method: string; createdAt: string; balance: number;
+}
+
+interface MoneyRequest {
+  id: string; fromUserId: string; toUserId: string;
+  amount: number; description: string; status: string; createdAt: string;
+}
+
 const PIE_COLORS = ["#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6"];
 
 // ─── Chart Tooltips ───────────────────────────────
@@ -103,8 +117,42 @@ function CountTooltip({ active, payload, label }: { active?: boolean; payload?: 
   );
 }
 
+// ─── StatCard Component ───────────────────────────
+function StatCard({
+  title, value, subtitle, icon: Icon, iconColor, iconBg, trend,
+}: {
+  title: string; value: string | number; subtitle: string;
+  icon: React.ElementType; iconColor: string; iconBg: string; trend: string;
+}) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <Card className="hover:shadow-md transition-shadow">
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">{title}</p>
+              <p className="text-2xl font-bold">{value}</p>
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            </div>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${iconBg}`}>
+              <Icon className={`h-5 w-5 ${iconColor}`} />
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-1">
+            <TrendingUp className="h-3 w-3 text-emerald-500" />
+            <span className="text-xs font-medium text-emerald-600">{trend}</span>
+            <span className="text-xs text-muted-foreground">vs last month</span>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
 // ─── Main Dashboard ───────────────────────────────
 export default function Dashboard() {
+  const currentUser = "usr_1"; // Will be resolved after data fetch
+
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [health, setHealth] = useState<HealthStatus | null>(null);
@@ -119,6 +167,17 @@ export default function Dashboard() {
   const [txPage, setTxPage] = useState(1);
   const [txFilter, setTxFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // ─── Wallet State ──────────────────────────
+  const [wallet, setWallet] = useState<{ balance: number; userId: string; name: string } | null>(null);
+  const [walletActivity, setWalletActivity] = useState<WalletActivity[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<MoneyRequest[]>([]);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
+  const [transferForm, setTransferForm] = useState({ toUserId: "", amount: "", method: "upi", description: "" });
+  const [requestForm, setRequestForm] = useState({ fromUserId: "", amount: "", description: "" });
+  const [transferLoading, setTransferLoading] = useState(false);
 
   // ─── Seed & Fetch ───────────────────────────
   const fetchData = useCallback(async () => {
@@ -150,13 +209,34 @@ export default function Dashboard() {
       if (dashData.success) {
         setStats(dashData.stats);
         setRecentActivity(dashData.recentActivity || []);
+        if (dashData.currentWallet) {
+          setWallet({ balance: dashData.currentWallet.balance, userId: dashData.currentWallet.userId, name: dashData.currentWallet.name });
+        }
+        setWalletActivity(dashData.recentWalletActivity || []);
+        setPendingRequests(dashData.pendingRequestsCount ? [] : []);
       }
       if (txnData.success) setTransactions(txnData.items || []);
       if (payData.success) setPayments(payData.items || []);
-      if (userData.success) setUsers(userData.items || []);
+      if (userData.success) {
+        const fetchedUsers = userData.items || [];
+        setUsers(fetchedUsers);
+      }
       if (svcData.success) setServices(svcData.services || []);
       if (logData.success) setLogs(logData.logs || []);
       if (analyticsData.success) setAnalytics(analyticsData);
+
+      // Fetch wallet data separately
+      const resolvedUser = (userData.items || []).find((u: User) => u.role === "admin");
+      const uid = resolvedUser?.id || (userData.items || [])[0]?.id;
+      if (uid) {
+        const walletRes = await fetch(`/api/transfer?userId=${uid}`);
+        const walletData = await walletRes.json();
+        if (walletData.success) {
+          setWallet({ balance: walletData.balance, userId: uid, name: resolvedUser?.name || "User" });
+          setWalletActivity(walletData.activity || []);
+          setPendingRequests(walletData.pendingRequests || []);
+        }
+      }
     } catch (err) {
       console.error("Fetch error:", err);
     } finally {
@@ -167,6 +247,74 @@ export default function Dashboard() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // ─── Handle Transfer ───────────────────────
+  const handleTransfer = async () => {
+    const resolvedUser = users.find((u) => u.role === "admin") || users[0];
+    const uid = resolvedUser?.id;
+    if (!uid || !transferForm.toUserId || !transferForm.amount || Number(transferForm.amount) <= 0) return;
+    setTransferLoading(true);
+    try {
+      const res = await fetch("/api/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fromUserId: uid,
+          toUserId: transferForm.toUserId,
+          amount: Number(transferForm.amount),
+          method: transferForm.method,
+          description: transferForm.description || `Transfer to ${users.find((u) => u.id === transferForm.toUserId)?.name}`,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const recipient = users.find((u) => u.id === transferForm.toUserId)?.name || "User";
+        setTransferSuccess(`${formatCurrency(Number(transferForm.amount))} sent to ${recipient}. New balance: ${formatCurrency(data.senderBalance)}`);
+        setTransferOpen(false);
+        setTransferForm({ toUserId: "", amount: "", method: "upi", description: "" });
+        fetchData();
+        setTimeout(() => setTransferSuccess(null), 5000);
+      } else {
+        alert(data.error || "Transfer failed");
+      }
+    } catch {
+      alert("Something went wrong");
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
+  // ─── Handle Request ────────────────────────
+  const handleRequest = async () => {
+    const resolvedUser = users.find((u) => u.role === "admin") || users[0];
+    const uid = resolvedUser?.id;
+    if (!uid || !requestForm.fromUserId || !requestForm.amount) return;
+    try {
+      const res = await fetch("/api/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fromUserId: requestForm.fromUserId,
+          toUserId: uid,
+          amount: Number(requestForm.amount),
+          description: requestForm.description,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const fromUser = users.find((u) => u.id === requestForm.fromUserId)?.name || "User";
+        setRequestOpen(false);
+        setRequestForm({ fromUserId: "", amount: "", description: "" });
+        setTransferSuccess(`Money request of ${formatCurrency(Number(requestForm.amount))} sent to ${fromUser}!`);
+        setTimeout(() => setTransferSuccess(null), 5000);
+        fetchData();
+      } else {
+        alert(data.error || "Request failed");
+      }
+    } catch {
+      // silent
+    }
+  };
 
   // ─── Filter Transactions ────────────────────
   const filteredTransactions = txFilter === "all"
@@ -185,6 +333,10 @@ export default function Dashboard() {
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-4 w-96" />
         </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <Skeleton className="h-72 rounded-xl" />
+          <Skeleton className="h-72 rounded-xl lg:col-span-2" />
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>
@@ -195,6 +347,9 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  const resolvedCurrentUser = users.find((u) => u.role === "admin") || users[0];
+  const currentUserId = resolvedCurrentUser?.id || "";
 
   return (
     <div className="min-h-screen bg-background">
@@ -275,6 +430,112 @@ export default function Dashboard() {
 
           {/* ═══════════ OVERVIEW TAB ═══════════ */}
           <TabsContent value="overview" className="space-y-6">
+            {/* ─── Wallet & Quick Actions ─── */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+              {/* Wallet Balance Card */}
+              <Card className="lg:col-span-1 bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white border-0">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="h-5 w-5" />
+                      <span className="text-sm font-medium text-emerald-100">Wallet Balance</span>
+                    </div>
+                    <Badge className="bg-white/20 text-white border-white/30 text-xs">
+                      {users.find((u) => u.id === currentUserId)?.bank || "HDFC"}
+                    </Badge>
+                  </div>
+                  <p className="text-3xl sm:text-4xl font-bold mb-1">
+                    {formatCurrency(wallet?.balance || 0)}
+                  </p>
+                  <p className="text-sm text-emerald-200 mb-6">
+                    ****{users.find((u) => u.id === currentUserId)?.accountLast4 || "1234"}
+                  </p>
+                  {/* Quick Action Buttons */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <Button onClick={() => setTransferOpen(true)} className="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold h-12 flex-col gap-1 text-xs">
+                      <Send className="h-4 w-4" />
+                      Send
+                    </Button>
+                    <Button onClick={() => setRequestOpen(true)} variant="secondary" className="bg-white/15 text-white hover:bg-white/25 border border-white/20 font-semibold h-12 flex-col gap-1 text-xs">
+                      <HandCoins className="h-4 w-4" />
+                      Request
+                    </Button>
+                    <Button variant="secondary" className="bg-white/15 text-white hover:bg-white/25 border border-white/20 font-semibold h-12 flex-col gap-1 text-xs">
+                      <QrCode className="h-4 w-4" />
+                      Scan
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Quick Send - Recent Contacts */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-base font-semibold">Quick Send</CardTitle>
+                      <CardDescription>Send money to recent contacts</CardDescription>
+                    </div>
+                    <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => setTransferOpen(true)}>
+                      Send New <ChevronRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex gap-4 overflow-x-auto pb-2">
+                    {users.filter((u) => u.id !== currentUserId).slice(0, 6).map((user) => (
+                      <button
+                        key={user.id}
+                        onClick={() => { setTransferForm((f) => ({ ...f, toUserId: user.id })); setTransferOpen(true); }}
+                        className="flex flex-col items-center gap-2 min-w-[72px] group"
+                      >
+                        <Avatar className="h-12 w-12 border-2 border-transparent group-hover:border-emerald-500 transition-colors">
+                          <AvatarFallback className="bg-emerald-50 text-emerald-700 font-semibold">
+                            {getInitials(user.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-xs font-medium text-center truncate max-w-[72px] group-hover:text-emerald-600 transition-colors">
+                          {user.name.split(" ")[0]}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Recent Wallet Activity */}
+                  <Separator className="my-4" />
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-sm font-semibold">Recent Activity</p>
+                    {pendingRequests.length > 0 && (
+                      <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 bg-amber-50">
+                        {pendingRequests.length} pending request{pendingRequests.length > 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {walletActivity.slice(0, 4).map((wa) => (
+                      <div key={wa.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50">
+                        <div className="flex items-center gap-3">
+                          <div className={`h-8 w-8 rounded-full flex items-center justify-center ${wa.type === "credit" ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-600"}`}>
+                            {wa.type === "credit" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpLeft className="h-4 w-4" />}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{wa.description}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(wa.createdAt)}</p>
+                          </div>
+                        </div>
+                        <span className={`text-sm font-semibold ${wa.type === "credit" ? "text-emerald-600" : "text-red-600"}`}>
+                          {wa.type === "credit" ? "+" : "-"}{formatCurrency(wa.amount)}
+                        </span>
+                      </div>
+                    ))}
+                    {walletActivity.length === 0 && (
+                      <p className="text-sm text-muted-foreground text-center py-4">No recent wallet activity</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
@@ -821,13 +1082,24 @@ export default function Dashboard() {
                 <CardContent>
                   {analytics?.transactionTypes && (
                     <ResponsiveContainer width="100%" height={280}>
-                      <BarChart data={analytics.transactionTypes} layout="vertical">
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis type="number" tick={{ fontSize: 11 }} />
-                        <YAxis type="category" dataKey="type" tick={{ fontSize: 11 }} width={80} />
-                        <Tooltip content={<CountTooltip />} />
-                        <Bar dataKey="count" fill="#f59e0b" radius={[0, 2, 2, 0]} />
-                      </BarChart>
+                      <RechartsPie>
+                        <Pie
+                          data={analytics.transactionTypes}
+                          dataKey="amount"
+                          nameKey="type"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={55}
+                          outerRadius={90}
+                          paddingAngle={3}
+                          label={({ type, percent }) => `${type} ${(percent * 100).toFixed(0)}%`}
+                        >
+                          {analytics.transactionTypes.map((_, index) => (
+                            <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={<CurrencyTooltip />} />
+                      </RechartsPie>
                     </ResponsiveContainer>
                   )}
                 </CardContent>
@@ -836,18 +1108,17 @@ export default function Dashboard() {
               {/* Service Latency */}
               <Card className="lg:col-span-2">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base font-semibold">Service Latency (ms)</CardTitle>
-                  <CardDescription>Average response time per microservice</CardDescription>
+                  <CardTitle className="text-base font-semibold">Service Response Times</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {analytics?.serviceLatency && (
-                    <ResponsiveContainer width="100%" height={200}>
-                      <BarChart data={analytics.serviceLatency}>
+                    <ResponsiveContainer width="100%" height={250}>
+                      <BarChart data={analytics.serviceLatency} layout="vertical">
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="service" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} unit="ms" />
-                        <Tooltip />
-                        <Bar dataKey="responseTime" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis dataKey="service" type="category" tick={{ fontSize: 11 }} width={140} />
+                        <Tooltip content={<CountTooltip />} />
+                        <Bar dataKey="responseTime" fill="#f59e0b" radius={[0, 2, 2, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}
@@ -857,38 +1128,166 @@ export default function Dashboard() {
           </TabsContent>
         </Tabs>
       </main>
-    </div>
-  );
-}
 
-// ─── Stat Card Component ──────────────────────────
-function StatCard({
-  title, value, subtitle, icon: Icon, iconColor, iconBg, trend,
-}: {
-  title: string; value: string | number; subtitle: string;
-  icon: React.ElementType; iconColor: string; iconBg: string; trend: string;
-}) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-      <Card className="hover:shadow-md transition-shadow">
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">{title}</p>
-              <p className="text-2xl font-bold">{value}</p>
-              <p className="text-xs text-muted-foreground">{subtitle}</p>
+      {/* ═══ TRANSFER MONEY DIALOG ═══ */}
+      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="h-5 w-5 text-emerald-600" />
+              Send Money
+            </DialogTitle>
+            <DialogDescription>Transfer money to another user instantly</DialogDescription>
+          </DialogHeader>
+
+          {/* Current Balance */}
+          <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+            <span className="text-sm text-emerald-700">Available Balance</span>
+            <span className="font-bold text-emerald-700">{formatCurrency(wallet?.balance || 0)}</span>
+          </div>
+
+          {/* Recipient */}
+          <div className="space-y-2">
+            <Label>Recipient</Label>
+            <Select value={transferForm.toUserId} onValueChange={(v) => setTransferForm((f) => ({ ...f, toUserId: v }))}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a user" />
+              </SelectTrigger>
+              <SelectContent>
+                {users.filter((u) => u.id !== currentUserId).map((user) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    <div className="flex items-center gap-2">
+                      <Avatar className="h-5 w-5"><AvatarFallback className="text-[10px]">{getInitials(user.name)}</AvatarFallback></Avatar>
+                      {user.name} — {user.bank} ****{user.accountLast4}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Amount */}
+          <div className="space-y-2">
+            <Label>Amount (₹)</Label>
+            <div className="relative">
+              <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="number"
+                placeholder="0.00"
+                className="pl-10 text-lg font-semibold h-12"
+                value={transferForm.amount}
+                onChange={(e) => setTransferForm((f) => ({ ...f, amount: e.target.value }))}
+              />
             </div>
-            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${iconBg}`}>
-              <Icon className={`h-5 w-5 ${iconColor}`} />
+            {/* Quick Amount Buttons */}
+            <div className="flex gap-2">
+              {["500", "1000", "5000", "10000", "25000"].map((amt) => (
+                <Button key={amt} variant="outline" size="sm" className="text-xs h-8" onClick={() => setTransferForm((f) => ({ ...f, amount: amt }))}>
+                  ₹{Number(amt).toLocaleString("en-IN")}
+                </Button>
+              ))}
             </div>
           </div>
-          <div className="mt-3 flex items-center gap-1">
-            <TrendingUp className="h-3 w-3 text-emerald-500" />
-            <span className="text-xs font-medium text-emerald-600">{trend}</span>
-            <span className="text-xs text-muted-foreground">vs last month</span>
+
+          {/* Payment Method */}
+          <div className="space-y-2">
+            <Label>Payment Method</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { value: "upi", label: "UPI", icon: "📱", desc: "Instant" },
+                { value: "bank_transfer", label: "Bank", icon: "🏦", desc: "1-2 hrs" },
+                { value: "wallet", label: "Wallet", icon: "👛", desc: "Instant" },
+              ].map((m) => (
+                <button
+                  key={m.value}
+                  onClick={() => setTransferForm((f) => ({ ...f, method: m.value }))}
+                  className={`p-3 rounded-lg border-2 text-center transition-all ${transferForm.method === m.value ? "border-emerald-500 bg-emerald-50" : "border-border hover:border-emerald-300"}`}
+                >
+                  <div className="text-xl mb-1">{m.icon}</div>
+                  <p className="text-xs font-medium">{m.label}</p>
+                  <p className="text-[10px] text-muted-foreground">{m.desc}</p>
+                </button>
+              ))}
+            </div>
           </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+
+          {/* Description */}
+          <div className="space-y-2">
+            <Label>Description (optional)</Label>
+            <Input placeholder="e.g., Rent payment, Dinner split..." value={transferForm.description} onChange={(e) => setTransferForm((f) => ({ ...f, description: e.target.value }))} />
+          </div>
+
+          {/* Transfer Button */}
+          <Button
+            className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base"
+            disabled={transferLoading || !transferForm.toUserId || !transferForm.amount || Number(transferForm.amount) <= 0}
+            onClick={handleTransfer}
+          >
+            {transferLoading ? (
+              <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+            ) : (
+              <><Send className="h-4 w-4 mr-2" /> Send {transferForm.amount ? formatCurrency(Number(transferForm.amount)) : "₹0"}</>
+            )}
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* ═══ REQUEST MONEY DIALOG ═══ */}
+      <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HandCoins className="h-5 w-5 text-amber-600" />
+              Request Money
+            </DialogTitle>
+            <DialogDescription>Request money from another user</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Label>Request From</Label>
+            <Select value={requestForm.fromUserId} onValueChange={(v) => setRequestForm((f) => ({ ...f, fromUserId: v }))}>
+              <SelectTrigger><SelectValue placeholder="Select a user" /></SelectTrigger>
+              <SelectContent>
+                {users.filter((u) => u.id !== currentUserId).map((user) => (
+                  <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Amount (₹)</Label>
+            <div className="relative">
+              <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input type="number" placeholder="0.00" className="pl-10 text-lg font-semibold" value={requestForm.amount} onChange={(e) => setRequestForm((f) => ({ ...f, amount: e.target.value }))} />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Reason (optional)</Label>
+            <Input placeholder="e.g., Trip expenses, Shared dinner..." value={requestForm.description} onChange={(e) => setRequestForm((f) => ({ ...f, description: e.target.value }))} />
+          </div>
+
+          <Button
+            className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+            disabled={!requestForm.fromUserId || !requestForm.amount}
+            onClick={handleRequest}
+          >
+            <HandCoins className="h-4 w-4 mr-2" /> Request {requestForm.amount ? formatCurrency(Number(requestForm.amount)) : "₹0"}
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* ═══ SUCCESS TOAST ═══ */}
+      {transferSuccess && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="fixed bottom-6 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3">
+          <CheckCircle2 className="h-5 w-5" />
+          <div>
+            <p className="font-semibold text-sm">Transfer Successful!</p>
+            <p className="text-xs text-emerald-100">{transferSuccess}</p>
+          </div>
+        </motion.div>
+      )}
+    </div>
   );
 }
