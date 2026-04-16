@@ -840,6 +840,7 @@ export default function HomePage() {
       {/* ─── Product Detail Modal (Flipkart/Amazon Style) ─── */}
       {detailProduct && (
         <ProductDetailModal
+          key={detailProduct.id}
           product={detailProduct}
           onClose={() => setDetailProduct(null)}
           onAddToCart={(product, qty) => {

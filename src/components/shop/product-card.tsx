@@ -76,7 +76,7 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.06 }}
     >
-      <Card className="group relative overflow-hidden border-border/50 bg-card shadow-sm hover:shadow-lg transition-all duration-300">
+      <Card className="group relative overflow-hidden border-border/50 bg-card shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer" onClick={() => onViewDetail?.(product)}>
         {/* Image Area */}
         <div className="relative aspect-square overflow-hidden bg-muted">
           {!imgError ? (
@@ -128,7 +128,10 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
                   variant="secondary"
                   size="icon"
                   className="h-10 w-10 rounded-full bg-white/90 shadow-lg hover:bg-white text-foreground"
-                  onClick={() => onViewDetail(product)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewDetail(product);
+                  }}
                 >
                   <Eye className="h-4 w-4" />
                 </Button>
@@ -182,7 +185,8 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
           <Button
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow-md transition-all duration-200"
             disabled={isOutOfStock}
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               addItem({
                 productId: product.id,
                 name: product.name,

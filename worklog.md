@@ -37,3 +37,25 @@ Stage Summary:
 - Search results show real product thumbnails
 - Clean lint (no errors)
 - App compiles and runs successfully
+
+---
+Task ID: 2
+Agent: Main Agent
+Task: Fix product detail not working - card click and page title issues
+
+Work Log:
+- Identified that page title was still "Student Result Portal" instead of ShopScale
+- Found that product card only opened detail on hover (Eye button), not on card click
+- Fixed layout.tsx metadata: title, description, keywords, openGraph all updated to ShopScale
+- Made entire product card clickable with cursor-pointer and onClick handler
+- Added stopPropagation on Add to Cart and Eye button clicks to prevent double-triggering
+- Added key={detailProduct.id} to ProductDetailModal to reset state when navigating between similar products
+- Verified lint passes with no errors
+- Verified app compiles and serves correctly
+
+Stage Summary:
+- Page title now correctly shows "ShopScale - Premium Online Shopping Platform"
+- Product cards are now fully clickable (anywhere on the card opens detail modal)
+- Add to Cart button on card still works independently (won't trigger detail modal)
+- Similar product navigation in detail modal properly resets image index and quantity
+- Clean lint and successful compilation

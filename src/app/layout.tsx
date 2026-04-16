@@ -14,24 +14,26 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Student Result Portal - Check Exam Results Online",
+  title: "ShopScale - Premium Online Shopping Platform",
   description:
-    "Access student test scores instantly. Search by roll number or name to view detailed subject-wise performance analysis, class rankings, and academic statistics.",
+    "Discover premium products at unbeatable prices. Shop electronics, clothing, accessories, furniture and more with free shipping, secure payments, and easy returns.",
   keywords: [
-    "student results",
-    "exam results",
-    "result portal",
-    "academic performance",
-    "online results",
-    "student grades",
+    "online shopping",
+    "e-commerce",
+    "ShopScale",
+    "electronics",
+    "fashion",
+    "accessories",
+    "buy online",
+    "best deals",
   ],
   authors: [{ name: "Bhuvnesh Mahawar" }],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
   },
   openGraph: {
-    title: "Student Result Portal",
-    description: "Check exam results online - Search by roll number or name",
+    title: "ShopScale - Premium Online Shopping",
+    description: "Shop the latest trends in electronics, fashion, and more with unbeatable prices.",
     type: "website",
   },
 };
