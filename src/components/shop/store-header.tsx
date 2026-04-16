@@ -141,8 +141,8 @@ export default function StoreHeader({ onCartClick, onSearchSelect }: StoreHeader
                         }}
                         className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/80"
                       >
-                        <div className="h-10 w-10 shrink-0 rounded-lg bg-gradient-to-br from-emerald-100 to-teal-100 flex items-center justify-center">
-                          <Search className="h-4 w-4 text-emerald-600" />
+                        <div className="h-10 w-10 shrink-0 rounded-lg overflow-hidden bg-muted">
+                          <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{product.name}</p>

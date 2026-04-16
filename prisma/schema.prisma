@@ -18,6 +18,10 @@ model Product {
   images      String   @default("[]")
   category    String
   tags        String   @default("[]")
+  brand       String   @default("")
+  highlights  String   @default("[]")
+  specifications String @default("{}")
+  warranty    String   @default("")
   stock       Int      @default(0)
   rating      Float    @default(0)
   reviewCount Int      @default(0)

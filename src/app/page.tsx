@@ -47,6 +47,7 @@ import StoreHeader from "@/components/shop/store-header";
 import ProductCard, { ProductType } from "@/components/shop/product-card";
 import CartDrawer from "@/components/shop/cart-drawer";
 import Footer from "@/components/shop/footer";
+import ProductDetailModal, { ProductDetailType } from "@/components/shop/product-detail-modal";
 import DashboardStats from "@/components/admin/dashboard-stats";
 import ProductManagement from "@/components/admin/product-management";
 import OrderManagement from "@/components/admin/order-management";
@@ -93,25 +94,25 @@ const CATEGORIES = [
   {
     name: "Electronics",
     description: "Gadgets, audio, and smart devices",
-    image: "/products/cat-electronics.jpg",
-    count: 5,
+    image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=600&h=400&fit=crop",
+    count: 6,
   },
   {
     name: "Clothing",
     description: "Apparel, shoes, and fashion essentials",
-    image: "/products/cat-clothing.jpg",
+    image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=600&h=400&fit=crop",
     count: 2,
   },
   {
     name: "Accessories",
     description: "Watches, bags, and daily carry items",
-    image: "/products/cat-accessories.jpg",
+    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&h=400&fit=crop",
     count: 3,
   },
   {
     name: "Furniture",
     description: "Home office and living essentials",
-    image: "/products/cat-furniture.jpg",
+    image: "https://images.unsplash.com/photo-1580480055273-228ff5388ef8?w=600&h=400&fit=crop",
     count: 2,
   },
 ];
@@ -173,8 +174,8 @@ export default function HomePage() {
   const [orderId, setOrderId] = useState("");
   const successRef = useRef<HTMLDivElement>(null);
 
-  // Product Detail Dialog
-  const [detailProduct, setDetailProduct] = useState<ProductType | null>(null);
+  // Product Detail Modal
+  const [detailProduct, setDetailProduct] = useState<ProductDetailType | null>(null);
 
   // Cart store
   const items = useCartStore((s) => s.items);
@@ -836,95 +837,26 @@ export default function HomePage() {
         }}
       />
 
-      {/* ─── Product Detail Dialog ─── */}
-      <Dialog open={!!detailProduct} onOpenChange={(open) => !open && setDetailProduct(null)}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          {detailProduct && (
-            <>
-              <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-muted">
-                <img
-                  src={detailProduct.image}
-                  alt={detailProduct.name}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              </div>
-              <DialogHeader>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="text-xs">
-                    {detailProduct.category}
-                  </Badge>
-                  {detailProduct.featured && (
-                    <Badge className="bg-amber-500 text-white border-0 text-xs">
-                      Featured
-                    </Badge>
-                  )}
-                </div>
-                <DialogTitle className="text-xl">{detailProduct.name}</DialogTitle>
-                <DialogDescription className="text-sm leading-relaxed">
-                  {detailProduct.description}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star
-                      key={star}
-                      className={`h-4 w-4 ${
-                        star <= Math.round(detailProduct.rating)
-                          ? "fill-amber-400 text-amber-400"
-                          : "fill-transparent text-muted-foreground/30"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  {detailProduct.rating} ({detailProduct.reviewCount} reviews)
-                </span>
-              </div>
-              <div className="flex items-baseline gap-3">
-                <span className="text-2xl font-bold">
-                  ${detailProduct.price.toFixed(2)}
-                </span>
-                {detailProduct.comparePrice && (
-                  <span className="text-lg text-muted-foreground line-through">
-                    ${detailProduct.comparePrice.toFixed(2)}
-                  </span>
-                )}
-                {detailProduct.comparePrice && (
-                  <Badge className="bg-emerald-600 text-white border-0">
-                    Save ${(detailProduct.comparePrice - detailProduct.price).toFixed(2)}
-                  </Badge>
-                )}
-              </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Package className="h-4 w-4" />
-                {detailProduct.stock > 0 ? (
-                  <span>{detailProduct.stock} in stock</span>
-                ) : (
-                  <span className="text-red-500 font-medium">Out of stock</span>
-                )}
-              </div>
-              <Button
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
-                disabled={detailProduct.stock <= 0}
-                onClick={() => {
-                  addItem({
-                    productId: detailProduct.id,
-                    name: detailProduct.name,
-                    price: detailProduct.price,
-                    image: detailProduct.image,
-                    quantity: 1,
-                  });
-                  setDetailProduct(null);
-                }}
-              >
-                <ShoppingCart className="h-4 w-4 mr-2" />
-                Add to Cart — ${detailProduct.price.toFixed(2)}
-              </Button>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* ─── Product Detail Modal (Flipkart/Amazon Style) ─── */}
+      {detailProduct && (
+        <ProductDetailModal
+          product={detailProduct}
+          onClose={() => setDetailProduct(null)}
+          onAddToCart={(product, qty) => {
+            addItem({
+              productId: product.id,
+              name: product.name,
+              price: product.price,
+              image: product.image,
+              quantity: qty,
+            });
+          }}
+          onNavigateToProduct={(p) => setDetailProduct(p)}
+          similarProducts={products
+            .filter((p) => p.category === detailProduct.category && p.id !== detailProduct.id)
+            .slice(0, 6) as ProductDetailType[]}
+        />
+      )}
 
       {/* ─── Checkout Modal ─── */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>

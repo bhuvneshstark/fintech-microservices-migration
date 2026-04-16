@@ -15,8 +15,13 @@ export interface ProductType {
   price: number;
   comparePrice?: number | null;
   image: string;
+  images?: string;
   category: string;
   tags?: string;
+  brand?: string;
+  highlights?: string;
+  specifications?: string;
+  warranty?: string;
   stock: number;
   rating: number;
   reviewCount: number;
