@@ -1,5 +1,5 @@
-import { connectDB, Product, CartItem, Order } from "@/lib/db";
-import { redis } from "@/lib/db";
+import { connectDB, isUsingFallback, jsonDB, redis } from "@/lib/db";
+import Product from "@/models/Product";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -9,53 +9,52 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
     const { id } = await params;
 
-    // Check Redis cache first
+    if (isUsingFallback()) {
+      const product = await jsonDB.findProductById(id);
+      if (!product) {
+        return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, product, cached: false });
+    }
+
+    await connectDB();
+
     const cached = await redis.get(`product:${id}`);
     if (cached) {
       return NextResponse.json({ success: true, product: cached, cached: true });
     }
 
     const product = await Product.findById(id).lean();
-
     if (!product) {
-      return NextResponse.json(
-        { success: false, error: "Product not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
     }
 
-    // Cache for 5 minutes
-    await redis.set(`product:${id}`, product, 300);
+    try { await redis.set(`product:${id}`, product, 300); } catch {}
 
     return NextResponse.json({ success: true, product, cached: false });
   } catch (error) {
     console.error("Product GET error:", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to fetch product" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Failed to fetch product" }, { status: 500 });
   }
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> } ) {
   try {
-    await connectDB();
     const { id } = await params;
     const body = await request.json();
 
-    const existing = await Product.findById(id);
-    if (!existing) {
-      return NextResponse.json(
-        { success: false, error: "Product not found" },
-        { status: 404 }
-      );
+    if (isUsingFallback()) {
+      const existing = await jsonDB.findProductById(id);
+      if (!existing) return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
+      const product = await jsonDB.updateProduct(id, body);
+      return NextResponse.json({ success: true, product });
     }
+
+    await connectDB();
+    const existing = await Product.findById(id);
+    if (!existing) return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
 
     const updateData: Record<string, unknown> = {};
     if (body.name !== undefined) updateData.name = body.name;
@@ -72,61 +71,41 @@ export async function PUT(
     if (body.featured !== undefined) updateData.featured = body.featured;
     if (body.active !== undefined) updateData.active = body.active;
 
-    const product = await Product.findByIdAndUpdate(id, updateData, {
-      new: true,
-    }).lean();
+    const product = await Product.findByIdAndUpdate(id, updateData, { new: true }).lean();
 
-    // Invalidate all related caches
-    await redis.invalidatePattern("product:*");
-    await redis.invalidatePattern("search:*");
+    try { await redis.invalidatePattern("product:*"); } catch {}
+    try { await redis.invalidatePattern("search:*"); } catch {}
 
     return NextResponse.json({ success: true, product });
   } catch (error) {
     console.error("Product PUT error:", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to update product" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Failed to update product" }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await connectDB();
     const { id } = await params;
 
-    const existing = await Product.findById(id);
-    if (!existing) {
-      return NextResponse.json(
-        { success: false, error: "Product not found" },
-        { status: 404 }
-      );
+    if (isUsingFallback()) {
+      const existing = await jsonDB.findProductById(id);
+      if (!existing) return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
+      await jsonDB.deleteProduct(id);
+      return NextResponse.json({ success: true, message: "Product deleted" });
     }
 
-    // Delete related cart items
-    await CartItem.deleteMany({ productId: id });
-
-    // Delete from orders items (update orders)
-    await Order.updateMany(
-      { "items.productId": id },
-      { $pull: { items: { productId: id } } }
-    );
+    await connectDB();
+    const existing = await Product.findById(id);
+    if (!existing) return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
 
     await Product.findByIdAndDelete(id);
 
-    // Invalidate caches
-    await redis.invalidatePattern("product:*");
-    await redis.invalidatePattern("search:*");
+    try { await redis.invalidatePattern("product:*"); } catch {}
+    try { await redis.invalidatePattern("search:*"); } catch {}
 
     return NextResponse.json({ success: true, message: "Product deleted" });
   } catch (error) {
     console.error("Product DELETE error:", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to delete product" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Failed to delete product" }, { status: 500 });
   }
 }

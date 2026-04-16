@@ -1,13 +1,11 @@
-import { connectDB, Product } from "@/lib/db";
-import { redis } from "@/lib/db";
+import { connectDB, isUsingFallback, jsonDB, redis } from "@/lib/db";
+import Product from "@/models/Product";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    await connectDB();
-
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category") || "";
     const featured = searchParams.get("featured") === "true";
@@ -26,11 +24,14 @@ export async function GET(request: Request) {
     else if (sort === "price-high") sortOption = { price: -1 };
     else if (sort === "rating") sortOption = { rating: -1 };
 
-    const products = await Product.find(filter)
-      .sort(sortOption)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
+    let products;
+
+    if (isUsingFallback()) {
+      products = await jsonDB.findProducts(filter, sortOption, (page - 1) * limit, limit);
+    } else {
+      await connectDB();
+      products = await Product.find(filter).sort(sortOption).skip((page - 1) * limit).limit(limit).lean();
+    }
 
     return NextResponse.json({ success: true, products });
   } catch (error) {
@@ -44,9 +45,29 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await connectDB();
-
     const body = await request.json();
+
+    if (isUsingFallback()) {
+      const product = await jsonDB.createProduct({
+        name: body.name,
+        slug: body.slug || body.name.toLowerCase().replace(/\s+/g, "-"),
+        description: body.description,
+        price: body.price,
+        comparePrice: body.comparePrice,
+        image: body.image,
+        images: body.images || [],
+        category: body.category,
+        tags: body.tags || [],
+        stock: body.stock || 0,
+        featured: body.featured || false,
+        active: true,
+        rating: 0,
+        reviewCount: 0,
+      });
+      return NextResponse.json({ success: true, product });
+    }
+
+    await connectDB();
     const product = await Product.create({
       name: body.name,
       slug: body.slug || body.name.toLowerCase().replace(/\s+/g, "-"),
@@ -60,9 +81,8 @@ export async function POST(request: Request) {
       featured: body.featured || false,
     });
 
-    // Invalidate cache
-    await redis.invalidatePattern("product:*");
-    await redis.invalidatePattern("search:*");
+    try { await redis.invalidatePattern("product:*"); } catch {}
+    try { await redis.invalidatePattern("search:*"); } catch {}
 
     return NextResponse.json({ success: true, product });
   } catch (error) {
