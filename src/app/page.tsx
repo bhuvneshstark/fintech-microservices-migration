@@ -66,16 +66,9 @@ export default function StudentResultPortal() {
         return;
       }
 
-      // Always fetch full dataset for stats/comparison
-      if (!query) {
-        setAllResults(data.results);
-        setStats(data.stats);
-      } else {
-        // On search, also grab allResults + stats from the same response
-        setAllResults(data.results);
-        setStats(data.stats);
-      }
-
+      // allStudents = full class list (always returned by API) — used for rankings
+      setAllResults(data.allStudents || []);
+      setStats(data.stats);
       setResults(data.results);
     } catch {
       setError("Failed to connect. Please check your internet connection.");
