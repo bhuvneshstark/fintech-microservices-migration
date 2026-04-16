@@ -1061,7 +1061,11 @@ export default function HomePage() {
       </Dialog>
 
       {/* ─── Footer ─── */}
-      <Footer />
+      <Footer
+        onCategoryClick={(cat) => setActiveCategory(cat)}
+        onSortChange={setSortBy}
+        onScrollToProducts={scrollToProducts}
+      />
     </div>
   );
 }
