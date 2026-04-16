@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Search, Loader2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -12,40 +12,39 @@ import {
 
 interface SearchSectionProps {
   onSearch: (query: string) => void;
-  searchQuery: string;
   loading: boolean;
 }
 
 export default function SearchSection({
   onSearch,
-  searchQuery,
   loading,
 }: SearchSectionProps) {
-  const [localQuery, setLocalQuery] = useState(searchQuery);
+  const [localQuery, setLocalQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Debounced search (skip on mount)
-  const isInitialMount = useRef(true);
+  // Stable ref to onSearch so we never re-trigger from parent re-renders
+  const onSearchRef = useRef(onSearch);
+  onSearchRef.current = onSearch; // eslint-disable-line react-hooks/refs
 
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    const timer = setTimeout(() => {
-      onSearch(localQuery);
+  const handleInputChange = (value: string) => {
+    setLocalQuery(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      onSearchRef.current(value);
     }, 500);
-    return () => clearTimeout(timer);
-  }, [localQuery, onSearch]);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearch(localQuery);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    onSearchRef.current(localQuery);
   };
 
   const handleClear = () => {
     setLocalQuery("");
-    onSearch("");
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    onSearchRef.current("");
     inputRef.current?.focus();
   };
 
@@ -69,7 +68,7 @@ export default function SearchSection({
                   type="text"
                   placeholder="Enter Roll Number or Student Name..."
                   value={localQuery}
-                  onChange={(e) => setLocalQuery(e.target.value)}
+                  onChange={(e) => handleInputChange(e.target.value)}
                   className="pl-10 pr-10 h-12 text-base bg-muted/30 border-0 focus-visible:ring-1"
                   disabled={loading}
                 />
@@ -110,7 +109,8 @@ export default function SearchSection({
                   type="button"
                   onClick={() => {
                     setLocalQuery(suggestion);
-                    onSearch(suggestion);
+                    if (debounceRef.current) clearTimeout(debounceRef.current);
+                    onSearchRef.current(suggestion);
                   }}
                   className="text-xs px-2.5 py-1 rounded-full bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors border border-border/50"
                 >

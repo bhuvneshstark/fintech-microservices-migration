@@ -1,61 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  GraduationCap,
   Search,
-  BarChart3,
-  Trophy,
-  Users,
-  TrendingUp,
   ArrowRight,
+  GraduationCap,
   BookOpen,
-  Star,
-  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Progress } from "@/components/ui/progress";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-  RadarChart,
-  Radar,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-} from "recharts";
+import { Card, CardContent } from "@/components/ui/card";
 import HeroSection from "@/components/portal/hero-section";
 import SearchSection from "@/components/portal/search-section";
 import ResultCard from "@/components/portal/result-card";
-import StatsCards from "@/components/portal/stats-cards";
 import PerformanceCharts from "@/components/portal/performance-charts";
 import ResultsTable from "@/components/portal/results-table";
 import TopperCard from "@/components/portal/topper-card";
@@ -87,13 +44,15 @@ export default function StudentResultPortal() {
   const [results, setResults] = useState<Student[]>([]);
   const [allResults, setAllResults] = useState<Student[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
-  const fetchResults = async (query: string = "") => {
+  // Stable ref so we never cause re-renders from callback identity changes
+  const fetchRef = useRef<(query: string) => void>();
+
+  fetchRef.current = async (query: string) => {
     setLoading(true);
     setError(null);
     try {
@@ -107,7 +66,12 @@ export default function StudentResultPortal() {
         return;
       }
 
+      // Always fetch full dataset for stats/comparison
       if (!query) {
+        setAllResults(data.results);
+        setStats(data.stats);
+      } else {
+        // On search, also grab allResults + stats from the same response
         setAllResults(data.results);
         setStats(data.stats);
       }
@@ -120,37 +84,27 @@ export default function StudentResultPortal() {
     }
   };
 
-  useEffect(() => {
-    fetchResults();
-  }, []);
-
-  const handleSearch = (query: string) => {
+  const handleSearch = useCallback((query: string) => {
     setSearchQuery(query);
     if (query.trim()) {
       setHasSearched(true);
-      setSelectedStudent(null);
-      fetchResults(query.trim());
+      fetchRef.current?.(query.trim());
     } else {
       setHasSearched(false);
-      setSelectedStudent(null);
-      setResults(allResults);
+      setResults([]);
+      setStats(null);
+      setAllResults([]);
     }
-  };
-
-  const getStatusColor = (status: string) => {
-    const s = status.toLowerCase().trim();
-    if (s === "good") return "default" as const;
-    if (s === "excellent" || s === "outstanding") return "default" as const;
-    if (s === "mediocre" || s === "average") return "secondary" as const;
-    if (s === "poor" || s === "fail") return "destructive" as const;
-    return "outline" as const;
-  };
+  }, []);
 
   const getStatusVariant = (status: string) => {
     const s = status.toLowerCase().trim();
-    if (s === "good" || s === "excellent" || s === "outstanding") return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
-    if (s === "mediocre" || s === "average") return "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800";
-    if (s === "poor" || s === "fail") return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800";
+    if (s === "good" || s === "excellent" || s === "outstanding")
+      return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
+    if (s === "mediocre" || s === "average")
+      return "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800";
+    if (s === "poor" || s === "fail")
+      return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800";
     return "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400 border-gray-200 dark:border-gray-800";
   };
 
@@ -177,11 +131,7 @@ export default function StudentResultPortal() {
       {/* Main Content */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Search Section */}
-        <SearchSection
-          onSearch={handleSearch}
-          searchQuery={searchQuery}
-          loading={loading}
-        />
+        <SearchSection onSearch={handleSearch} loading={loading} />
 
         {/* Error State */}
         {error && (
@@ -195,7 +145,7 @@ export default function StudentResultPortal() {
                 <Button
                   variant="outline"
                   className="mt-3"
-                  onClick={() => fetchResults(searchQuery)}
+                  onClick={() => fetchRef.current?.(searchQuery)}
                 >
                   Try Again
                 </Button>
@@ -204,77 +154,70 @@ export default function StudentResultPortal() {
           </motion.div>
         )}
 
-        {/* Search Results - Individual Student View */}
-        {hasSearched && !loading && results.length === 1 && (
+        {/* Welcome State — shown BEFORE any search */}
+        {!hasSearched && !loading && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
+            transition={{ delay: 0.3 }}
+            className="py-12"
           >
-            <ResultCard
-              student={results[0]}
-              gradeInfo={getGrade(results[0].total)}
-              statusVariant={getStatusVariant(results[0].status)}
-              getSubjectColor={getSubjectColor}
-              allStudents={allResults}
-              getGrade={getGrade}
-              getStatusVariant={getStatusVariant}
-            />
-            <div className="mt-4 text-center">
-              <Button
-                variant="ghost"
-                onClick={() => handleSearch("")}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                View All Results
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
+            <Card className="border-dashed border-2 border-border/60 bg-muted/20">
+              <CardContent className="p-10 sm:p-16 text-center">
+                <div className="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30 flex items-center justify-center mb-6">
+                  <GraduationCap className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <h3 className="text-xl sm:text-2xl font-semibold mb-3">
+                  Search for Student Results
+                </h3>
+                <p className="text-muted-foreground max-w-md mx-auto leading-relaxed">
+                  Enter a <strong>Roll Number</strong> (e.g. 101, 102) or a{" "}
+                  <strong>Student Name</strong> (e.g. Ravi, Nupur) in the search box
+                  above to view their detailed results and performance analysis.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+                  {[
+                    { icon: <Search className="h-4 w-4" />, label: "By Roll Number" },
+                    { icon: <BookOpen className="h-4 w-4" />, label: "By Name" },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-center gap-2 px-4 py-2 rounded-full bg-muted/60 text-sm text-muted-foreground border border-border/50"
+                    >
+                      {item.icon}
+                      {item.label}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           </motion.div>
         )}
 
-        {/* Multiple Results or All Results */}
+        {/* Search Results */}
         <AnimatePresence mode="wait">
-          {!hasSearched && !loading && results.length > 0 && stats && (
+          {/* Single result — detailed card */}
+          {hasSearched && !loading && results.length === 1 && (
             <motion.div
-              key="dashboard"
+              key="single-result"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="space-y-8"
+              transition={{ delay: 0.1 }}
             >
-              {/* Stats Cards */}
-              <StatsCards stats={stats} />
-
-              {/* Topper Card */}
-              {stats.topper && (
-                <TopperCard
-                  topper={stats.topper}
-                  getGrade={getGrade}
-                  getStatusVariant={getStatusVariant}
-                />
-              )}
-
-              {/* Performance Charts */}
-              <PerformanceCharts
-                students={allResults}
-                stats={stats}
-                getStatusVariant={getStatusVariant}
-              />
-
-              {/* Results Table */}
-              <ResultsTable
-                students={allResults}
+              <ResultCard
+                student={results[0]}
+                gradeInfo={getGrade(results[0].total)}
+                statusVariant={getStatusVariant(results[0].status)}
+                getSubjectColor={getSubjectColor}
+                allStudents={allResults}
                 getGrade={getGrade}
                 getStatusVariant={getStatusVariant}
-                onRowClick={(student) => {
-                  setSelectedStudent(student);
-                  handleSearch(student.rollNumber);
-                }}
               />
             </motion.div>
           )}
 
+          {/* Multiple results — compact cards */}
           {hasSearched && !loading && results.length > 1 && (
             <motion.div
               key="multi-results"
@@ -289,6 +232,16 @@ export default function StudentResultPortal() {
                   &quot;{searchQuery}&quot;
                 </p>
               </div>
+
+              {/* Stats overview */}
+              {stats && (
+                <TopperCard
+                  topper={stats.topper!}
+                  getGrade={getGrade}
+                  getStatusVariant={getStatusVariant}
+                />
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {results.map((student) => (
                   <ResultCard
@@ -304,19 +257,10 @@ export default function StudentResultPortal() {
                   />
                 ))}
               </div>
-              <div className="text-center">
-                <Button
-                  variant="ghost"
-                  onClick={() => handleSearch("")}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  View All Results
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </div>
             </motion.div>
           )}
 
+          {/* No results */}
           {hasSearched && !loading && results.length === 0 && !error && (
             <motion.div
               key="no-results"
@@ -331,8 +275,8 @@ export default function StudentResultPortal() {
                   </div>
                   <h3 className="text-lg font-semibold mb-2">No Results Found</h3>
                   <p className="text-muted-foreground text-sm max-w-sm mx-auto">
-                    No student found matching &quot;{searchQuery}&quot;. Please check the
-                    roll number or name and try again.
+                    No student found matching &quot;{searchQuery}&quot;. Please check
+                    the roll number or name and try again.
                   </p>
                   <Button
                     variant="outline"
@@ -356,15 +300,15 @@ export default function StudentResultPortal() {
           >
             {[1, 2, 3].map((i) => (
               <Card key={i} className="animate-pulse">
-                <CardHeader>
-                  <div className="h-5 bg-muted rounded w-1/3" />
-                  <div className="h-7 bg-muted rounded w-2/3" />
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="h-4 bg-muted rounded w-full" />
-                  <div className="h-4 bg-muted rounded w-4/5" />
-                  <div className="h-4 bg-muted rounded w-3/5" />
-                </CardContent>
+                <Card className="animate-pulse">
+                  <CardContent className="p-6 space-y-4">
+                    <div className="h-5 bg-muted rounded w-1/3" />
+                    <div className="h-7 bg-muted rounded w-2/3" />
+                    <div className="h-4 bg-muted rounded w-full" />
+                    <div className="h-4 bg-muted rounded w-4/5" />
+                    <div className="h-4 bg-muted rounded w-3/5" />
+                  </CardContent>
+                </Card>
               </Card>
             ))}
           </motion.div>
