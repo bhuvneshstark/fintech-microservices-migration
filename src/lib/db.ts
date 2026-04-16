@@ -1,13 +1,9 @@
-import { PrismaClient } from '@prisma/client'
+// Database connection and model exports
+// Uses MongoDB (Mongoose ODM) + Redis (ioredis) for caching
+import connectDB from "./mongodb";
+import redis from "./redis";
+import Product from "@/models/Product";
+import Order from "@/models/Order";
+import CartItem from "@/models/CartItem";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined
-}
-
-export const db =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: ['query'],
-  })
-
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
+export { connectDB, redis, Product, Order, CartItem };

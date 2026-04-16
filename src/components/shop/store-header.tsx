@@ -18,11 +18,14 @@ import { formatPrice } from "@/lib/utils";
 interface Product {
   id: string;
   name: string;
+  description: string;
   price: number;
   comparePrice?: number | null;
   category: string;
   image: string;
   rating: number;
+  reviewCount: number;
+  featured: boolean;
   stock: number;
 }
 

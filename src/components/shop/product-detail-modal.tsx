@@ -41,12 +41,12 @@ export interface ProductDetailType {
   price: number;
   comparePrice?: number | null;
   image: string;
-  images?: string;
+  images?: string | string[];
   category: string;
-  tags?: string;
+  tags?: string | string[];
   brand?: string;
-  highlights?: string;
-  specifications?: string;
+  highlights?: string | string[];
+  specifications?: Record<string, string> | string;
   warranty?: string;
   stock: number;
   rating: number;
@@ -130,6 +130,7 @@ export default function ProductDetailModal({
   product,
   onClose,
   onAddToCart,
+  onNavigateToProduct,
   similarProducts = [],
 }: ProductDetailModalProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -139,7 +140,14 @@ export default function ProductDetailModal({
 
   const allImages = useMemo(() => {
     try {
-      const parsed = product.images ? JSON.parse(product.images) : [];
+      let parsed: string[] = [];
+      if (product.images) {
+        if (Array.isArray(product.images)) {
+          parsed = product.images;
+        } else {
+          parsed = JSON.parse(product.images);
+        }
+      }
       if (Array.isArray(parsed) && parsed.length > 0) {
         // Ensure primary image is first
         const images = [product.image, ...parsed.filter((img: string) => img !== product.image)];
@@ -150,13 +158,25 @@ export default function ProductDetailModal({
   }, [product.image, product.images]);
 
   const highlights = useMemo(() => {
-    try { return product.highlights ? JSON.parse(product.highlights) : []; }
+    try {
+      if (!product.highlights) return [];
+      return Array.isArray(product.highlights) ? product.highlights : JSON.parse(product.highlights);
+    }
     catch { return []; }
   }, [product.highlights]);
 
-  const specifications = useMemo(() => {
-    try { return product.specifications ? JSON.parse(product.specifications) : {}; }
-    catch { return {}; }
+  const specifications = useMemo((): Record<string, string> => {
+    try {
+      if (!product.specifications) return {};
+      if (typeof product.specifications === "object" && !Array.isArray(product.specifications)) {
+        return product.specifications as Record<string, string>;
+      }
+      if (typeof product.specifications === "string") {
+        return JSON.parse(product.specifications);
+      }
+    }
+    catch { /* ignore */ }
+    return {};
   }, [product.specifications]);
 
   const reviews = useMemo(() => generateReviews(product), [product]);

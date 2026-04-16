@@ -1,68 +1,70 @@
-import { db } from "@/lib/db";
+import { connectDB, Product, Order } from "@/lib/db";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const [totalProducts, totalOrders, products, orders] = await Promise.all([
-      db.product.count(),
-      db.order.count(),
-      db.product.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 5,
-        select: { id: true, name: true, price: true, stock: true, category: true, featured: true, active: true },
-      }),
-      db.order.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 5,
-        include: { items: true },
-      }),
+    await connectDB();
+
+    // Run all queries in parallel for performance
+    const [
+      totalProducts,
+      totalOrders,
+      products,
+      orders,
+      revenueResult,
+      ordersByStatus,
+      productsByCategory,
+      lowStockProducts,
+      outOfStockProducts,
+    ] = await Promise.all([
+      Product.countDocuments({}),
+      Order.countDocuments({}),
+      Product.find()
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select("id name price stock category featured active createdAt")
+        .lean(),
+      Order.find()
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+      Order.aggregate([{ $group: { _id: null, total: { $sum: "$total" } } }]),
+      Order.aggregate([
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
+      Product.aggregate([
+        { $group: { _id: "$category", count: { $sum: 1 } } },
+      ]),
+      Product.countDocuments({ stock: { $lte: 10, $gt: 0 } }),
+      Product.countDocuments({ stock: { $lte: 0 } }),
     ]);
 
-    const totalRevenue = await db.order.aggregate({
-      _sum: { total: true },
-    });
-
-    const ordersByStatus = await db.order.groupBy({
-      by: ["status"],
-      _count: { status: true },
-    });
-
-    const productsByCategory = await db.product.groupBy({
-      by: ["category"],
-      _count: { category: true },
-    });
-
-    const lowStockProducts = await db.product.count({
-      where: { stock: { lte: 10 } },
-    });
-
-    const outOfStockProducts = await db.product.count({
-      where: { stock: { lte: 0 } },
-    });
+    const totalRevenue = revenueResult.length > 0 ? revenueResult[0].total : 0;
 
     return NextResponse.json({
       success: true,
       stats: {
         totalProducts,
         totalOrders,
-        totalRevenue: totalRevenue._sum.total || 0,
+        totalRevenue,
         lowStockProducts,
         outOfStockProducts,
         ordersByStatus: ordersByStatus.map((o) => ({
-          status: o.status,
-          count: o._count.status,
+          status: o._id,
+          count: o.count,
         })),
         productsByCategory: productsByCategory.map((p) => ({
-          category: p.category,
-          count: p._count.category,
+          category: p._id,
+          count: p.count,
         })),
         recentProducts: products,
         recentOrders: orders,
       },
     });
   } catch (error) {
+    console.error("Admin stats error:", error);
     return NextResponse.json(
       { success: false, error: "Failed to fetch stats" },
       { status: 500 }
