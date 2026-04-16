@@ -70,15 +70,15 @@ export async function GET(request: Request) {
 
     const students = await fetchStudents();
 
-    // Filter by roll number or name query
+    // Filter by roll number or name query — exact match only
     let filtered = students;
     if (roll) {
       filtered = students.filter((s) => s.rollNumber === roll);
     } else if (query) {
       filtered = students.filter(
         (s) =>
-          s.name.toLowerCase().includes(query) ||
-          s.rollNumber.includes(query)
+          s.name.toLowerCase() === query ||
+          s.rollNumber === query
       );
     }
 
