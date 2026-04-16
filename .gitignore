@@ -21,8 +21,8 @@ db/
 *.db
 *.db-journal
 
-# Prisma (migrated to MongoDB)
-prisma/
+# Prisma
+prisma/migrations/
 
 # Debug logs
 npm-debug.log*
@@ -32,6 +32,7 @@ pnpm-debug.log*
 lerna-debug.log*
 dev.log
 server.log
+logs-*.log
 
 # Editor directories and files
 .vscode/*
@@ -71,4 +72,10 @@ Caddyfile
 
 # Worklog (development only)
 worklog.md
-MIGRATION_GUIDE.md
+
+# Upload (sandbox only)
+upload/
+
+# Sandbox dev scripts
+start.sh
+run-dev.sh

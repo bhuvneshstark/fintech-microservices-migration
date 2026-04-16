@@ -1,0 +1,128 @@
+// ═══ FineTech Microservices Database Schema ═══
+// Simulates PostgreSQL database for NestJS microservices using Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users (auth-service, user-service) ───
+
+model FinUser {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  phone         String   @default("")
+  role          String   @default("user") // admin, user, manager
+  bank          String   @default("SBI")
+  accountLast4  String   @default("")
+  kycVerified   Boolean  @default(false)
+  status        String   @default("active") // active, suspended
+  walletBalance Float    @default(0)
+  passwordHash  String   @default("") // bcrypt hash for NestJS auth-service
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  transactions     FinTransaction[]
+  payments         FinPayment[]
+  walletTxns       WalletTransaction[]
+  sentRequests     MoneyRequest[] @relation("SentRequests")
+  receivedRequests MoneyRequest[] @relation("ReceivedRequests")
+}
+
+// ─── Transactions (transaction-service) ───
+
+model FinTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  type         String   // transfer, payment, refund, withdrawal
+  amount       Float
+  currency     String   @default("INR")
+  status       String   @default("processing") // completed, pending, failed, processing
+  fromBank     String   @default("SBI")
+  fromAccount  String   @default("")
+  toBank       String   @default("HDFC")
+  toAccount    String   @default("")
+  description  String   @default("")
+  referenceId  String   @unique
+  createdAt    DateTime @default(now())
+
+  user FinUser @relation(fields: [userId], references: [id])
+}
+
+// ─── Payments (payment-service) ───
+
+model FinPayment {
+  id              String   @id @default(cuid())
+  userId          String
+  amount          Float
+  currency        String   @default("INR")
+  method          String   // upi, card, netbanking, wallet
+  status          String   @default("pending") // succeeded, failed, pending, refunded
+  stripePaymentId String   @unique
+  orderId         String   @unique
+  createdAt       DateTime @default(now())
+
+  user FinUser @relation(fields: [userId], references: [id])
+}
+
+// ─── Wallet Transactions ───
+
+model WalletTransaction {
+  id              String   @id @default(cuid())
+  userId          String
+  type            String   // credit, debit
+  amount          Float
+  currency        String   @default("INR")
+  description     String   @default("")
+  referenceTxnId  String   @default("")
+  method          String   @default("upi") // upi, bank_transfer, wallet
+  balance         Float
+  createdAt       DateTime @default(now())
+
+  user FinUser @relation(fields: [userId], references: [id])
+}
+
+// ─── Money Requests ───
+
+model MoneyRequest {
+  id          String   @id @default(cuid())
+  fromUserId  String
+  toUserId    String
+  amount      Float
+  currency    String   @default("INR")
+  description String   @default("")
+  status      String   @default("pending") // pending, accepted, rejected
+  createdAt   DateTime @default(now())
+
+  fromUser FinUser @relation("SentRequests", fields: [fromUserId], references: [id])
+  toUser   FinUser @relation("ReceivedRequests", fields: [toUserId], references: [id])
+}
+
+// ─── Service Health Monitoring ───
+
+model ServiceHealth {
+  id             String   @id @default(cuid())
+  service        String   @unique // api-gateway, auth-service, payment-service, transaction-service
+  status         String   @default("healthy") // healthy, degraded, down
+  uptime         Float    @default(99.9)
+  responseTime   Int      @default(50)
+  lastCheck      DateTime @default(now())
+  requestsToday  Int      @default(0)
+  errorsToday    Int      @default(0)
+}
+
+// ─── Audit Logs ───
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  service   String   // api-gateway, auth-service, payment-service, transaction-service
+  action    String
+  userId    String?
+  details   String   @default("")
+  timestamp DateTime @default(now())
+}

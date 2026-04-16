@@ -1,0 +1,73 @@
+// FineTech User Service — Prisma Schema
+// PostgreSQL database for user management
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("USER_DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  firstName     String    @map("first_name")
+  lastName      String    @map("last_name")
+  role          String    @default("USER") // USER, ADMIN, MANAGER
+  status        String    @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED, PENDING_VERIFICATION
+  avatarUrl     String?   @map("avatar_url")
+  phoneNumber   String?   @map("phone_number")
+  bio           String?
+  dateOfBirth   DateTime? @map("date_of_birth")
+
+  address       Address[]
+  kycRecords    KycRecord[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model Address {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  street    String
+  city      String
+  state     String
+  zipCode   String   @map("zip_code")
+  country   String   @default("India")
+  isDefault Boolean  @default(false) @map("is_default")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model KycRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  documentType String  @map("document_type") // AADHAR, PAN, PASSPORT, VOTER_ID
+  documentNumber String @map("document_number")
+  status      String   @default("PENDING") // PENDING, VERIFIED, REJECTED
+  verifiedAt  DateTime? @map("verified_at")
+  rejectionReason String? @map("rejection_reason")
+  metadata    Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([documentType])
+  @@map("kyc_records")
+}

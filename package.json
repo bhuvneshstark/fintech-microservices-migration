@@ -1,14 +1,17 @@
 {
-  "name": "shopscale",
+  "name": "fintech-microservices-migration",
   "version": "1.0.0",
   "private": true,
-  "description": "ShopScale - Full-stack E-Commerce Platform built with Next.js, MongoDB, Redis, and Stripe",
+  "description": "FineTech Microservices Migration — Enterprise dashboard for monitoring NestJS microservices with PostgreSQL, Docker, TypeScript",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "seed": "node scripts/seed.js"
+    "seed": "bun run db:push",
+    "db:push": "bunx prisma db push",
+    "db:generate": "bunx prisma generate",
+    "db:studio": "bunx prisma studio"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

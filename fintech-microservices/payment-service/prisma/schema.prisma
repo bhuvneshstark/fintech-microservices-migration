@@ -1,0 +1,73 @@
+// FineTech Payment Service — Prisma Schema
+// PostgreSQL database for payment processing
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("PAYMENT_DATABASE_URL")
+}
+
+model Payment {
+  id                     String        @id @default(uuid()) @db.Uuid
+  userId                 String        @map("user_id") @db.Uuid
+  amount                 Decimal       @db.Decimal(19, 4)
+  currency               String        @default("INR")
+  status                 String        @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED, REFUNDED, CANCELLED
+  paymentMethod          String        @map("payment_method") // CREDIT_CARD, DEBIT_CARD, BANK_TRANSFER, UPI, WALLET
+  description            String?
+  stripePaymentIntentId  String?       @unique @map("stripe_payment_intent_id")
+  stripeCustomerId       String?       @map("stripe_customer_id")
+  gatewayResponse        Json?         @map("gateway_response")
+  metadata               Json?
+
+  transactions           Transaction[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Transaction {
+  id                    String   @id @default(uuid()) @db.Uuid
+  paymentId             String   @map("payment_id") @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  amount                Decimal  @db.Decimal(19, 4)
+  currency              String   @default("INR")
+  type                  String   // CREDIT, DEBIT, REFUND
+  status                String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  gatewayTransactionId  String?  @unique @map("gateway_transaction_id")
+  description           String?
+  metadata              Json?
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([paymentId])
+  @@index([userId])
+  @@index([type])
+  @@map("transactions")
+}
+
+model PaymentMethod {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  type        String   // CREDIT_CARD, DEBIT_CARD, BANK_TRANSFER, UPI, WALLET
+  lastFour    String?  @map("last_four")
+  brand       String?
+  expiryMonth Int?     @map("expiry_month")
+  expiryYear  Int?     @map("expiry_year")
+  isDefault   Boolean  @default(false) @map("is_default")
+  stripePaymentMethodId String? @unique @map("stripe_payment_method_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("payment_methods")
+}

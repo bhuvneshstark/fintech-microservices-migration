@@ -1,14 +1,43 @@
-# ShopScale - E-Commerce Platform
+# FineTech — Microservices Migration Dashboard
 
-A full-stack e-commerce platform built with modern web technologies. Features a customer-facing store with product browsing, cart management, checkout flow with Stripe payments, and a comprehensive admin dashboard.
+> Enterprise-grade fintech microservices monitoring and management dashboard, demonstrating a **monolith-to-microservices migration** using **NestJS**, **TypeScript**, **PostgreSQL**, and **Docker**.
 
+![NestJS](https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
-![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js)
-![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb)
-![Redis](https://img.shields.io/badge/Redis-7.2-DC382D?logo=redis)
-![Stripe](https://img.shields.io/badge/Stripe-API-635BFF?logo=stripe)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
+![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![Stripe](https://img.shields.io/badge/Stripe-API-635BFF?logo=stripe&logoColor=white)
+
+---
+
+## Overview
+
+FineTech is a **portfolio project** that demonstrates migrating a fintech platform from a monolithic architecture to a **microservices architecture**. The project includes:
+
+- **NestJS Microservices Backend** — 4 independent services with shared libraries
+- **PostgreSQL Database** — Separate databases per service for data isolation
+- **Docker Compose** — Full containerized infrastructure with health checks
+- **Next.js Dashboard** — Real-time monitoring, wallet management, and analytics
+
+### Microservices Architecture
+
+```
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│  API Gateway  │────▶│ Auth Service │────▶│ User Service │────▶│    Nginx     │
+│   (Port 3000) │     │  (Port 3001) │     │  (Port 3003) │     │  Reverse     │
+│  Proxy/Routing│     │  JWT + OAuth │     │  KYC/Profile │     │   Proxy      │
+└──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
+                            │
+                            ▼
+                     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+                     │    Redis     │     │ Payment Svc  │     │  PostgreSQL  │
+                     │  (Rate Limit)│     │  (Port 3002) │     │    (16)      │
+                     │  (Sessions)  │     │   Stripe API │     │  3 Databases │
+                     └──────────────┘     └──────────────┘     └──────────────┘
+```
 
 ---
 
@@ -16,285 +45,381 @@ A full-stack e-commerce platform built with modern web technologies. Features a 
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Frontend** | Next.js 16 (App Router) + React 19 | Server-side rendering, routing, UI |
-| **Styling** | Tailwind CSS 4 + shadcn/ui | Responsive, accessible components |
-| **Language** | TypeScript 5 | Type-safe codebase |
-| **Backend** | Node.js (API Routes) | RESTful API endpoints |
-| **Database** | MongoDB (Mongoose ODM) | Product, Order, Cart data |
-| **Caching** | Redis (ioredis) | Product cache, search results, session store |
-| **Payments** | Stripe API | Secure payment processing (INR) |
-| **State** | Zustand + TanStack Query | Client & server state management |
-| **Animation** | Framer Motion | Smooth UI transitions |
+| **Backend Framework** | NestJS 10 | Microservices with modules, guards, interceptors |
+| **Language** | TypeScript 5 | End-to-end type safety |
+| **Database** | PostgreSQL 16 | Persistent storage with per-service isolation |
+| **ORM** | Prisma | Type-safe database access |
+| **Containerization** | Docker + Docker Compose | Multi-container orchestration |
+| **Reverse Proxy** | Nginx | API Gateway routing, rate limiting, security headers |
+| **Caching** | Redis 7 | Rate limiting, session management |
+| **Payments** | Stripe API | Payment processing with webhooks |
+| **Authentication** | JWT + OAuth 2.0 | Google & GitHub OAuth strategies |
+| **Frontend** | Next.js 16 (App Router) | Dashboard UI with server-side rendering |
+| **Styling** | Tailwind CSS 4 + shadcn/ui | Responsive, accessible component library |
+| **Charts** | Recharts | Analytics visualizations |
+| **Animations** | Framer Motion | Smooth UI transitions |
 
 ---
 
 ## Features
 
-### Customer Store
-- **Product Catalog** — Browse, search, filter by category & sort
-- **Product Detail** — Flipkart/Amazon-style modal with image gallery, specs, highlights, delivery info
-- **Shopping Cart** — Add/remove items, quantity management with Zustand state
-- **Checkout Flow** — Address form, order summary, Stripe payment integration
-- **Responsive Design** — Mobile-first, works on all screen sizes
+### Dashboard
+- **Overview** — Wallet balance, quick send, revenue charts, service health, recent activity
+- **Transactions** — Real-time transaction monitoring with status filters
+- **Payments** — Payment tracking with Stripe integration (UPI, Card, NetBanking, Wallet)
+- **Users** — User management with KYC verification status, search, role management
+- **Services** — Microservice health monitoring with uptime, response time, error tracking
+- **Analytics** — Revenue trends, transaction volumes, payment method breakdowns, service latency
 
-### Admin Dashboard
-- **Overview** — Revenue stats, orders by status, products by category charts
-- **Product Management** — CRUD operations, toggle featured/active status
-- **Order Management** — View, filter, update status, order details
+### Wallet & Payments
+- **Send/Request Money** — Peer-to-peer transfers with multiple payment methods
+- **Wallet Management** — Real-time balance tracking with credit/debit history
+- **Quick Send** — One-tap transfers to recent contacts
+- **Money Requests** — Request money from other users with pending/approval flow
+
+### NestJS Microservices
+- **Auth Service** — JWT authentication, Google/GitHub OAuth, local strategy, password hashing
+- **Payment Service** — Stripe payment processing, refund handling, webhook support
+- **User Service** — User CRUD, KYC verification, address management
+- **API Gateway** — Request proxying, logging interceptor, rate limiting, health checks
 
 ### Infrastructure
-- **Indian Rupee (INR)** pricing with proper lakh/crore formatting
-- **Redis Caching** — Product listings & search results cached with TTL
-- **MongoDB Text Search** — Full-text search across product names, descriptions, tags
-- **Stripe Payment Intents** — Secure card processing with automatic fallback
-- **Connection Pooling** — MongoDB optimized with min/max pool sizes
+- **Docker Compose** — 6-container setup (PostgreSQL, Redis, Gateway, Auth, Payment, User)
+- **Multi-stage Dockerfile** — Development, build, and production stages
+- **Health Checks** — Container-level and application-level health monitoring
+- **Nginx Reverse Proxy** — Rate limiting, security headers, Gzip compression, upstream routing
+- **Database-per-Service** — 3 separate PostgreSQL databases (auth, payment, user)
 
 ---
 
 ## Project Structure
 
 ```
-shopscale/
-├── src/
+fintech-microservices-migration/
+├── src/                              # Next.js Dashboard (Frontend)
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── products/           # Product CRUD endpoints
-│   │   │   │   ├── route.ts        # GET (list/filter/sort) + POST (create)
-│   │   │   │   └── [id]/route.ts   # GET + PUT + DELETE single product
-│   │   │   ├── orders/             # Order management endpoints
-│   │   │   │   ├── route.ts        # POST (create) + GET (list)
-│   │   │   │   └── [id]/route.ts   # PATCH (status) + DELETE
-│   │   │   ├── checkout/route.ts   # Stripe payment endpoint
-│   │   │   ├── search/route.ts     # MongoDB text search
-│   │   │   ├── seed/route.ts       # Database seeder
-│   │   │   └── admin/stats/route.ts # Dashboard analytics
-│   │   ├── layout.tsx
-│   │   ├── page.tsx                # Main store + admin SPA
-│   │   └── globals.css
+│   │   ├── layout.tsx                # Root layout with metadata
+│   │   ├── page.tsx                  # Main dashboard (6 tabs)
+│   │   ├── globals.css               # Global styles
+│   │   └── api/                      # Dashboard API routes
+│   │       ├── health/route.ts       # Service health check
+│   │       ├── dashboard/route.ts    # Dashboard stats & analytics
+│   │       ├── transactions/route.ts # Transaction management
+│   │       ├── payments/route.ts     # Payment tracking
+│   │       ├── users/route.ts        # User management
+│   │       ├── transfer/route.ts     # Money transfer (wallet)
+│   │       ├── request/route.ts      # Money request handling
+│   │       ├── services/route.ts     # Service health data
+│   │       ├── analytics/route.ts    # Analytics & charts data
+│   │       └── seed/route.ts         # Database seeder
 │   ├── components/
-│   │   ├── shop/                   # Customer-facing components
-│   │   │   ├── product-card.tsx
-│   │   │   ├── product-detail-modal.tsx
-│   │   │   ├── cart-drawer.tsx
-│   │   │   ├── store-header.tsx
-│   │   │   └── footer.tsx
-│   │   ├── admin/                  # Admin dashboard components
-│   │   │   ├── dashboard-stats.tsx
-│   │   │   ├── product-management.tsx
-│   │   │   └── order-management.tsx
-│   │   └── ui/                     # shadcn/ui components (45+)
-│   ├── models/                     # Mongoose schemas
-│   │   ├── Product.ts              # Product model with text search index
-│   │   ├── Order.ts                # Order model with embedded items
-│   │   └── CartItem.ts             # Cart item model
+│   │   └── ui/                       # shadcn/ui components (45+)
 │   ├── lib/
-│   │   ├── mongodb.ts              # MongoDB connection (singleton)
-│   │   ├── redis.ts                # Redis cache service (ioredis)
-│   │   ├── db.ts                   # DB exports & convenience
-│   │   └── utils.ts                # Utility functions (formatPrice, cn)
-│   ├── store/
-│   │   └── cart.ts                 # Zustand cart store
-│   └── hooks/                      # Custom React hooks
-├── public/
-│   └── products/                   # Product images
-├── package.json
+│   │   ├── prisma.ts                 # Prisma client singleton
+│   │   ├── seed.ts                   # Database seed script
+│   │   └── utils.ts                  # Utility functions
+│   └── hooks/                        # Custom React hooks
+│
+├── fintech-microservices/            # NestJS Microservices (Backend)
+│   ├── auth-service/                 # Authentication microservice
+│   │   └── src/auth/
+│   │       ├── auth.module.ts        # NestJS module
+│   │       ├── auth.controller.ts    # REST endpoints
+│   │       ├── auth.service.ts       # Business logic
+│   │       ├── guards/               # JWT, Local auth guards
+│   │       ├── strategies/           # JWT, Google, GitHub OAuth
+│   │       └── dto/                  # Request validation DTOs
+│   │
+│   ├── payment-service/              # Payment processing microservice
+│   │   └── src/payment/
+│   │       ├── payment.module.ts
+│   │       ├── payment.controller.ts
+│   │       ├── payment.service.ts
+│   │       ├── stripe/               # Stripe integration
+│   │       └── dto/
+│   │
+│   ├── user-service/                 # User management microservice
+│   │   └── src/user/
+│   │       ├── user.module.ts
+│   │       ├── user.controller.ts
+│   │       ├── user.service.ts
+│   │       └── dto/
+│   │
+│   ├── api-gateway/                  # API Gateway with Nginx proxy
+│   │   └── src/
+│   │       ├── main.ts               # Bootstrap with Swagger docs
+│   │       ├── app.module.ts
+│   │       ├── proxy.controller.ts   # Request proxying
+│   │       └── proxy.module.ts
+│   │
+│   ├── libs/common/                  # Shared library
+│   │   └── src/
+│   │       ├── guards/               # Roles guard, JWT auth guard
+│   │       ├── interceptors/         # Logging interceptor
+│   │       ├── decorators/           # Rate limit, Public decorators
+│   │       ├── filters/              # HTTP exception filter
+│   │       ├── interfaces/           # User, Auth, Payment interfaces
+│   │       └── utils/                # Password hashing
+│   │
+│   ├── scripts/init-db.sql           # PostgreSQL initialization (3 databases)
+│   ├── docker-compose.yml            # 6-container orchestration
+│   ├── Dockerfile                    # Multi-stage build (dev → build → prod)
+│   ├── nginx.conf                    # Nginx reverse proxy config
+│   └── package.json                  # Workspace monorepo config
+│
+├── mini-services/                    # Lightweight data services for dashboard
+│   ├── auth-service/index.ts
+│   ├── payment-service/index.ts
+│   ├── transaction-service/index.ts
+│   └── api-gateway/index.ts
+│
+├── prisma/
+│   └── schema.prisma                 # Database schema (7 FinTech models)
+│
+├── public/                           # Static assets
+├── package.json                      # Dashboard dependencies
 ├── tailwind.config.ts
 ├── next.config.ts
-├── tsconfig.json
-├── .env.local                      # Environment variables (gitignored)
-└── .env.example                    # Environment template
+└── tsconfig.json
 ```
 
 ---
 
-## Getting Started
+## Database Schema
 
-### Prerequisites
-- Node.js 18+ (or Bun)
-- MongoDB (local or [MongoDB Atlas](https://www.mongodb.com/atlas))
-- Redis (local or [Upstash](https://upstash.com/) / [Redis Cloud](https://redis.com/))
-- [Stripe account](https://stripe.com/) (optional — falls back to simulated payments)
+| Model | Service | Description |
+|-------|---------|-------------|
+| `FinUser` | auth, user | Users with wallet balance, KYC, roles |
+| `FinTransaction` | transaction | Financial transactions (transfer, payment, refund) |
+| `FinPayment` | payment | Stripe payment records with order IDs |
+| `WalletTransaction` | — | Wallet credit/debit history with running balance |
+| `MoneyRequest` | — | P2P money requests with approval flow |
+| `ServiceHealth` | gateway | Microservice health metrics |
+| `AuditLog` | gateway | System audit trail |
 
-### 1. Clone & Install
+### PostgreSQL Databases (Docker)
 
-```bash
-git clone https://github.com/bhuvneshmahawar/shopscale.git
-cd shopscale
-
-npm install
+```sql
+CREATE DATABASE fintech_auth;     -- auth-service
+CREATE DATABASE fintech_payment;  -- payment-service
+CREATE DATABASE fintech_user;     -- user-service
 ```
 
-### 2. Set Up Environment Variables
+---
+
+## Docker Setup
+
+### Docker Compose Services
+
+| Service | Image | Port | Purpose |
+|---------|-------|------|---------|
+| `postgres` | postgres:16-alpine | 5432 | 3 databases with health checks |
+| `redis` | redis:7-alpine | 6379 | Rate limiting, sessions (AOF persistence) |
+| `api-gateway` | NestJS (build) | 3000 | Request routing, Nginx proxy |
+| `auth-service` | NestJS (build) | 3001 | JWT + OAuth authentication |
+| `payment-service` | NestJS (build) | 3002 | Stripe payment processing |
+| `user-service` | NestJS (build) | 3003 | User management, KYC |
+
+### Quick Start with Docker
 
 ```bash
-cp .env.example .env.local
+# Clone the repository
+git clone https://github.com/bhuvneshstark/fintech-microservices-migration.git
+cd fintech-microservices-migration
+
+# Navigate to microservices
+cd fintech-microservices
+
+# Copy environment template
+cp .env.example .env
+
+# Start all services
+docker-compose up --build -d
+
+# View logs
+docker-compose logs -f
+
+# Stop all services
+docker-compose down
 ```
 
-Edit `.env.local` with your credentials:
+### Environment Variables
 
 ```env
-# MongoDB Atlas (Free tier recommended)
-MONGODB_URI=mongodb+srv://username:password@cluster0.xxxxx.mongodb.net/shopscale
+# PostgreSQL
+POSTGRES_USER=fintech_user
+POSTGRES_PASSWORD=fintech_pass
+POSTGRES_DB=fintech_main
 
-# Redis (Upstash free tier recommended)
-REDIS_URL=redis://default:password@redis-xxxxx.upstash.io:6379
+# JWT
+JWT_ACCESS_SECRET=your-jwt-access-secret
+JWT_REFRESH_SECRET=your-jwt-refresh-secret
+JWT_ACCESS_EXPIRATION=15m
+JWT_REFRESH_EXPIRATION=7d
 
-# Stripe (Test mode) — optional, app works without it
+# OAuth (optional)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GITHUB_CLIENT_ID=your-github-client-id
+GITHUB_CLIENT_SECRET=your-github-client-secret
+
+# Stripe
 STRIPE_SECRET_KEY=sk_test_xxxxxxxxxxxxx
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxxx
+STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxx
 
-# App
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+# Rate Limiting
+RATE_LIMIT_TTL=60
+RATE_LIMIT_MAX=100
 ```
 
-### 3. Free Database Setup (5 minutes)
+---
 
-**MongoDB Atlas (Free):**
-1. Go to [mongodb.com/atlas](https://www.mongodb.com/atlas)
-2. Create free cluster → Get connection string
-3. Add your IP to whitelist (or allow all for dev: `0.0.0.0/0`)
-4. Create a database user
+## Dashboard Quick Start (Development)
 
-**Redis (Upstash Free):**
-1. Go to [upstash.com](https://upstash.com)
-2. Create free Redis database
-3. Copy the Redis URL
+### Prerequisites
+- Node.js 18+ or [Bun](https://bun.sh/)
+- Prisma CLI
 
-**Stripe Test Mode:**
-1. Go to [stripe.com](https://stripe.com)
-2. Sign up → Get test API keys from Dashboard
-
-### 4. Run Development Server
+### Installation
 
 ```bash
+# Clone the repository
+git clone https://github.com/bhuvneshstark/fintech-microservices-migration.git
+cd fintech-microservices-migration
+
+# Install dependencies
+npm install
+
+# Set up database
+cp .env.example .env.local
+echo "DATABASE_URL=file:./dev.db" > .env.local
+npx prisma db push
+npx prisma generate
+
+# Start development server
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — the app will auto-seed products on first load.
+Open [http://localhost:3000](http://localhost:3000) — the dashboard auto-seeds on first load.
+
+---
+
+## NestJS Microservices Details
+
+### Auth Service (Port 3001)
+- **JWT Strategy** — Access + refresh tokens with configurable expiration
+- **Local Strategy** — Email/password authentication with bcrypt hashing
+- **Google OAuth** — Google sign-in with profile information
+- **GitHub OAuth** — GitHub sign-in for developer users
+- **Guards** — JWT auth guard, local auth guard, roles-based authorization
+- **Rate Limiting** — Redis-backed rate limiting (100 req/min)
+
+### Payment Service (Port 3002)
+- **Stripe Integration** — Payment intents, refund processing
+- **Webhook Handler** — Real-time payment status updates
+- **Multi-method** — UPI, Card, NetBanking, Wallet support
+- **DTOs** — Create payment, refund payment with validation
+
+### User Service (Port 3003)
+- **User CRUD** — Create, read, update, delete operations
+- **KYC Verification** — Document verification workflow
+- **Address Management** — Multiple addresses per user
+- **Profile Management** — Update profile, change password
+
+### API Gateway (Port 3000)
+- **Reverse Proxy** — Routes requests to appropriate services
+- **Logging Interceptor** — Request/response logging
+- **Health Checks** — `/health` endpoint for all services
+- **Swagger Documentation** — Auto-generated API docs
+
+### Shared Library (libs/common)
+- **Guards** — JWT auth, roles authorization
+- **Interceptors** — Logging, transform
+- **Decorators** — Rate limit, public route
+- **Filters** — HTTP exception handling
+- **Interfaces** — User, Auth, Payment TypeScript interfaces
+- **Utils** — Password hashing (bcrypt)
 
 ---
 
 ## API Endpoints
 
-### Products
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/products` | List products (filter, sort, pagination) |
-| `GET` | `/api/products/:id` | Get single product (Redis cached) |
-| `POST` | `/api/products` | Create product (Admin) |
-| `PUT` | `/api/products/:id` | Update product (Admin) |
-| `DELETE` | `/api/products/:id` | Delete product (Admin) |
-| `GET` | `/api/search?q=query` | Full-text search (MongoDB + Redis) |
+### Dashboard API
 
-### Orders
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/orders` | List orders (Admin) |
-| `POST` | `/api/orders` | Create order |
-| `PATCH` | `/api/orders/:id` | Update order status |
-| `DELETE` | `/api/orders/:id` | Delete order |
+| `GET` | `/api/health` | Service health status |
+| `GET` | `/api/dashboard` | Dashboard stats, wallet, activity |
+| `GET` | `/api/transactions` | List transactions (filter by status) |
+| `GET` | `/api/payments` | List payments |
+| `GET` | `/api/users` | List users (search, filter) |
+| `POST` | `/api/transfer` | Send money (wallet transfer) |
+| `GET` | `/api/transfer` | Get wallet balance & activity |
+| `POST` | `/api/request` | Request money from user |
+| `GET` | `/api/services` | Service health metrics |
+| `GET` | `/api/services/logs` | Service audit logs |
+| `GET` | `/api/analytics` | Revenue, volume, payment analytics |
+| `POST` | `/api/seed` | Seed database with sample data |
 
-### Payment
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/checkout` | Create Stripe payment intent |
+### NestJS Microservices API (via API Gateway)
 
-### Admin
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/admin/stats` | Dashboard analytics |
-| `POST` | `/api/seed` | Seed/reseed products |
+| Method | Endpoint | Service | Description |
+|--------|----------|---------|-------------|
+| `POST` | `/auth/register` | Auth | Register new user |
+| `POST` | `/auth/login` | Auth | Login with email/password |
+| `POST` | `/auth/refresh` | Auth | Refresh access token |
+| `GET` | `/auth/profile` | Auth | Get current user profile |
+| `GET` | `/auth/google` | Auth | Google OAuth redirect |
+| `GET` | `/auth/github` | Auth | GitHub OAuth redirect |
+| `POST` | `/payments/create` | Payment | Create payment intent |
+| `POST` | `/payments/refund` | Payment | Refund payment |
+| `GET` | `/payments/:id` | Payment | Get payment details |
+| `GET` | `/users` | User | List all users |
+| `GET` | `/users/:id` | User | Get user by ID |
+| `PUT` | `/users/:id` | User | Update user profile |
+| `POST` | `/users/:id/kyc` | User | Submit KYC verification |
 
 ---
 
 ## Key Architecture Decisions
 
-### MongoDB + Mongoose
-- **Schema-less flexibility** — Product specs, highlights stored as arrays/objects
-- **Text indexes** — Full-text search across name, description, category, tags
-- **Aggregation pipeline** — Revenue reports, analytics via `aggregate()`
-- **Connection pooling** — `maxPoolSize: 10, minPoolSize: 2`
+### Why NestJS?
+- **Modular architecture** — Each service is a self-contained NestJS module
+- **Dependency injection** — Clean separation of concerns with DI container
+- **Guards & Interceptors** — Declarative authentication, logging, and rate limiting
+- **DTOs & Pipes** — Automatic request validation with class-validator
+- **Swagger** — Auto-generated API documentation
 
-### Redis Caching Strategy
-- **Product detail pages** — Cached with 5-min TTL
-- **Search results** — Cached with 20-sec TTL
-- **Cache invalidation** — Pattern-based (`product:*`, `search:*`) on create/update/delete
-- **Graceful fallback** — App works even if Redis is unavailable
+### Why PostgreSQL?
+- **Database-per-service** — Each microservice has its own database for isolation
+- **ACID compliance** — Financial transactions require strong consistency
+- **JSON support** — Flexible schema for metadata fields
+- **Connection pooling** — PgBassador-compatible configuration
 
-### Stripe Integration
-- **Payment Intents API** — Secure card tokenization
-- **Automatic fallback** — Simulated payments when Stripe key is not configured
-- **INR currency** — Optimized for Indian market (paisa conversion)
-
----
-
-## Deployment
-
-### Vercel (Recommended)
-```bash
-npm i -g vercel
-vercel
-```
-
-### Docker
-```dockerfile
-FROM node:22-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-EXPOSE 3000
-CMD ["npm", "start"]
-```
-
-### Docker Compose (with MongoDB + Redis)
-```yaml
-version: '3.8'
-services:
-  app:
-    build: .
-    ports:
-      - "3000:3000"
-    environment:
-      - MONGODB_URI=mongodb://mongo:27017/shopscale
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      - mongo
-      - redis
-
-  mongo:
-    image: mongo:7
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
-volumes:
-  mongo_data:
-```
+### Why Docker?
+- **Reproducible builds** — Multi-stage Dockerfile for consistent deployments
+- **Service isolation** — Each service runs in its own container
+- **Health checks** — Automatic container restart on failure
+- **Easy scaling** — Scale individual services independently
 
 ---
 
-## Screenshots
+## Security Features
 
-The platform includes:
-- 🏪 **Store Front** — Hero section, product grid, category filters, search
-- 🛒 **Shopping Cart** — Slide-out drawer with quantity controls
-- 💳 **Checkout** — Stripe payment integration
-- 📊 **Admin Dashboard** — Revenue charts, order management, product CRUD
+- **JWT Authentication** — Access + refresh token pattern
+- **OAuth 2.0** — Google and GitHub social login
+- **bcrypt Password Hashing** — Secure password storage
+- **Rate Limiting** — Redis-backed per-IP rate limiting
+- **Security Headers** — X-Frame-Options, XSS Protection, HSTS via Nginx
+- **CORS** — Configured cross-origin resource sharing
+- **Input Validation** — DTO-based request validation with class-validator
 
 ---
 
 ## Author
 
 **Bhuvnesh Mahawar**
-- [GitHub](https://github.com/bhuvneshmahawar)
+- [GitHub](https://github.com/bhuvneshstark)
 
 ## License
 
