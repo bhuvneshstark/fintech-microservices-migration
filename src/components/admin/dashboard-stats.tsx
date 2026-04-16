@@ -2,13 +2,14 @@
 
 import { motion } from "framer-motion";
 import {
-  DollarSign,
+  IndianRupee,
   Package,
   ShoppingCart,
   AlertTriangle,
   TrendingUp,
   BarChart3,
 } from "lucide-react";
+import { formatPrice } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface StatsData {
@@ -56,8 +57,8 @@ export default function DashboardStats({ stats }: DashboardStatsProps) {
   const statCards = [
     {
       label: "Total Revenue",
-      value: `$${stats.totalRevenue.toFixed(2)}`,
-      icon: DollarSign,
+      value: formatPrice(stats.totalRevenue),
+      icon: IndianRupee,
       color: "text-emerald-600",
       bg: "bg-emerald-50",
     },
@@ -227,7 +228,7 @@ export default function DashboardStats({ stats }: DashboardStatsProps) {
                         <p className="text-xs text-muted-foreground truncate">{order.email}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-semibold">${order.total.toFixed(2)}</p>
+                        <p className="text-sm font-semibold">{formatPrice(order.total)}</p>
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUS_COLORS[order.status] || "bg-gray-100 text-gray-800"}`}>
                           {order.status}
                         </span>
@@ -260,7 +261,7 @@ export default function DashboardStats({ stats }: DashboardStatsProps) {
                         <p className="text-xs text-muted-foreground">{product.category} · {product.stock} in stock</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-semibold">${product.price.toFixed(2)}</p>
+                        <p className="text-sm font-semibold">{formatPrice(product.price)}</p>
                         {product.featured && (
                           <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-800">
                             Featured

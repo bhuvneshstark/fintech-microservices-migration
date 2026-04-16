@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatPrice } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
@@ -377,9 +378,9 @@ export default function ProductManagement({ initialProducts }: ProductManagement
                       </td>
                       <td className="px-4 py-3">
                         <div>
-                          <p className="text-sm font-semibold">${product.price.toFixed(2)}</p>
+                          <p className="text-sm font-semibold">{formatPrice(product.price)}</p>
                           {product.comparePrice && (
-                            <p className="text-xs text-muted-foreground line-through">${product.comparePrice.toFixed(2)}</p>
+                            <p className="text-xs text-muted-foreground line-through">{formatPrice(product.comparePrice)}</p>
                           )}
                         </div>
                       </td>
@@ -484,7 +485,7 @@ export default function ProductManagement({ initialProducts }: ProductManagement
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-bold">${product.price.toFixed(2)}</p>
+                      <p className="text-sm font-bold">{formatPrice(product.price)}</p>
                       <div className="flex items-center gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditDialog(product)}>
                           <Pencil className="h-3.5 w-3.5" />
@@ -536,7 +537,7 @@ export default function ProductManagement({ initialProducts }: ProductManagement
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="product-price">Price ($) *</Label>
+                <Label htmlFor="product-price">Price (₹) *</Label>
                 <Input
                   id="product-price"
                   type="number"
@@ -548,7 +549,7 @@ export default function ProductManagement({ initialProducts }: ProductManagement
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="product-compare">Compare Price ($)</Label>
+                <Label htmlFor="product-compare">Compare Price (₹)</Label>
                 <Input
                   id="product-compare"
                   type="number"

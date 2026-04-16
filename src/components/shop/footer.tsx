@@ -82,7 +82,7 @@ const CONTACT_PAGES: { title: string; icon: typeof Info; content: string }[] = [
     title: "Help Center",
     icon: HelpCircle,
     content:
-      "Our Help Center is here to assist you with any questions or issues. Browse our comprehensive FAQ section, submit a support ticket, or chat with our team live. Average response time is under 2 hours. For urgent issues, call us at +1 (555) 123-4567. We're available Monday to Friday, 9 AM - 6 PM EST.",
+      "Our Help Center is here to assist you with any questions or issues. Browse our comprehensive FAQ section, submit a support ticket, or chat with our team live. Average response time is under 2 hours. For urgent issues, call us at +91 (11) 4567-8900. We're available Monday to Friday, 9 AM - 6 PM IST.",
   },
   {
     title: "Returns",
@@ -94,13 +94,13 @@ const CONTACT_PAGES: { title: string; icon: typeof Info; content: string }[] = [
     title: "Shipping Info",
     icon: Truck,
     content:
-      "We ship worldwide! Standard shipping (5-7 business days) is free on orders over $50. Express shipping (2-3 business days) is available for $9.99. Next-day delivery is available in select cities for $14.99. All orders include tracking information sent via email. International shipping rates vary by destination. We currently ship to over 50 countries.",
+      "We ship across India! Standard shipping (5-7 business days) is free on orders over ₹499. Express shipping (2-3 business days) is available for ₹99. Next-day delivery is available in select cities for ₹149. All orders include tracking information sent via email. We currently deliver to all major cities and 28,000+ pin codes across India.",
   },
   {
     title: "FAQ",
     icon: FileText,
     content:
-      "Frequently Asked Questions:\n\n• How do I track my order? Check your email for the tracking link or visit Order History.\n• What payment methods do you accept? We accept all major credit cards, PayPal, and Apple Pay.\n• Can I change my order after placing it? You can modify within 1 hour of placing the order.\n• Do you offer gift wrapping? Yes! Select gift wrapping at checkout for $4.99.\n• How do I contact support? Email support@shopscale.com or call +1 (555) 123-4567.",
+      "Frequently Asked Questions:\n\n• How do I track my order? Check your email for the tracking link or visit Order History.\n• What payment methods do you accept? We accept UPI, Credit/Debit Cards, Net Banking, and Cash on Delivery.\n• Can I change my order after placing it? You can modify within 1 hour of placing the order.\n• Do you offer gift wrapping? Yes! Select gift wrapping at checkout for ₹49.\n• How do I contact support? Email support@shopscale.com or call +91 (11) 4567-8900.",
   },
 ];
 
@@ -115,7 +115,7 @@ const LEGAL_PAGES = [
     title: "Terms of Service",
     icon: FileText,
     content:
-      "By using ShopScale, you agree to these Terms of Service. These terms govern your use of our website, purchases, and interactions. Key points: You must be 18+ to make purchases; All prices are in USD; We reserve the right to refuse service; Product availability is subject to change; Intellectual property on this site belongs to ShopScale. For disputes, we prefer arbitration. Full terms available upon request. Last updated: January 2025.",
+      "By using ShopScale, you agree to these Terms of Service. These terms govern your use of our website, purchases, and interactions. Key points: You must be 18+ to make purchases; All prices are in Indian Rupees (₹); We reserve the right to refuse service; Product availability is subject to change; Intellectual property on this site belongs to ShopScale. For disputes, we prefer arbitration. Full terms available upon request. Last updated: January 2025.",
   },
   {
     title: "Cookie Policy",
@@ -168,11 +168,11 @@ export default function Footer({ onCategoryClick, onSortChange, onScrollToProduc
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 shrink-0" />
-                  <span>+1 (555) 123-4567</span>
+                  <span>+91 (11) 4567-8900</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span>New York, NY</span>
+                  <span>New Delhi, India</span>
                 </div>
               </div>
             </motion.div>
@@ -193,7 +193,7 @@ export default function Footer({ onCategoryClick, onSortChange, onScrollToProduc
                       className="text-sm text-muted-foreground hover:text-emerald-600 transition-colors text-left flex items-center gap-1.5"
                       onClick={() => {
                         if (item.label === "Gift Cards") {
-                          openInfoPage("Gift Cards", "ShopScale Gift Cards are the perfect present! Available in denominations of $25, $50, $75, and $100. Gift cards never expire and can be used on any product in our store. Purchase gift cards at checkout or contact us at support@shopscale.com. Digital gift cards are delivered instantly via email. Physical gift cards ship within 2-3 business days.");
+                          openInfoPage("Gift Cards", "ShopScale Gift Cards are the perfect present! Available in denominations of ₹500, ₹1,000, ₹2,000, and ₹5,000. Gift cards never expire and can be used on any product in our store. Purchase gift cards at checkout or contact us at support@shopscale.com. Digital gift cards are delivered instantly via email. Physical gift cards ship within 2-3 business days.");
                         } else {
                           onSortChange?.(item.sort);
                           onScrollToProducts?.();

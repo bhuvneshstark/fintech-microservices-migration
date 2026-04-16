@@ -59,3 +59,71 @@ Stage Summary:
 - Add to Cart button on card still works independently (won't trigger detail modal)
 - Similar product navigation in detail modal properly resets image index and quantity
 - Clean lint and successful compilation
+
+---
+Task ID: 3
+Agent: Main Agent
+Task: Convert all prices from USD ($) to Indian Rupees (INR)
+
+Work Log:
+- Created `formatPrice()` utility in `src/lib/utils.ts` using `Intl.NumberFormat("en-IN")` for proper Indian number formatting (lakhs/crores)
+- Converted all 12 seed product prices to realistic INR amounts in `src/app/api/seed/route.ts`
+- Updated price display in 8 files (~30 occurrences):
+  - `product-card.tsx` — card price and compare price
+  - `cart-drawer.tsx` — item price and subtotal
+  - `store-header.tsx` — search result prices (desktop + mobile)
+  - `product-detail-modal.tsx` — main price, compare, savings, offers, similar products
+  - `page.tsx` — checkout summary, pay button, trust features
+  - `dashboard-stats.tsx` — revenue, order totals, product prices
+  - `order-management.tsx` — revenue, order table, detail dialog
+  - `product-management.tsx` — product table, mobile cards, form labels
+- Fixed static dollar amounts in text:
+  - Bank offers: $15 → ₹1,500, $50 → ₹5,000, $10 → ₹500
+  - Free shipping threshold: $50 → ₹499
+  - Express/next-day shipping: $9.99 → ₹99, $14.99 → ₹149
+  - Gift cards: $25/$50/$75/$100 → ₹500/₹1,000/₹2,000/₹5,000
+  - Gift wrapping: $4.99 → ₹49
+- Updated delivery address from "New York 10001" to "New Delhi 110001"
+- Updated phone numbers from US format to Indian format
+- Updated city placeholder from "New York" to "New Delhi"
+- Changed currency from "usd" to "inr" in checkout API call
+- Changed Terms of Service: "All prices are in USD" → "All prices are in Indian Rupees (₹)"
+- Changed payment methods to include UPI, Net Banking, COD
+- Changed DollarSign icon to IndianRupee in admin dashboard
+- Updated date locale from "en-US" to "en-IN"
+
+Stage Summary:
+- All prices now display in ₹ with proper Indian formatting (₹6,499 instead of $79.99)
+- Centralized `formatPrice()` utility ensures consistency
+- All static text references updated to Indian context
+- Clean lint — zero errors
+
+---
+Task ID: 4
+Agent: Main Agent
+Task: Create GitHub-ready README.md and Production Migration Guide
+
+Work Log:
+- Created comprehensive README.md with:
+  - Tech stack badges (Next.js, React, Node.js, MongoDB, Redis, Stripe)
+  - Full feature list (customer store + admin dashboard)
+  - Complete project structure
+  - API endpoint documentation table
+  - Installation guide with env variables
+  - Key architecture decisions explanation
+  - Deployment instructions (Vercel + Docker)
+- Created MIGRATION_GUIDE.md with:
+  - Step-by-step MongoDB + Mongoose setup (connection, models for Product & Order)
+  - Redis setup (ioredis client, rate limiter, cache helpers)
+  - Stripe real integration code (Payment Intents API with INR/paise)
+  - Updated API route examples showing before/after
+  - Free hosting options (MongoDB Atlas, Upstash Redis)
+  - Vercel deployment steps
+  - Interview Q&A preparation
+- Created .env.example with all required environment variables
+
+Stage Summary:
+- Project is fully GitHub-ready with professional documentation
+- MIGRATION_GUIDE.md provides exact code for MongoDB, Redis, Stripe integration
+- README.md showcases the full tech stack mentioned in resume
+- Interview preparation included with key Q&A answers

@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useCartStore } from "@/store/cart";
+import { formatPrice } from "@/lib/utils";
 
 /* ─────────── Types ─────────── */
 export interface ProductDetailType {
@@ -165,12 +166,12 @@ export default function ProductDetailModal({
   const discountPercent = hasDiscount
     ? Math.round(((product.comparePrice! - product.price) / product.comparePrice!) * 100)
     : 0;
-  const savings = hasDiscount ? (product.comparePrice! - product.price).toFixed(2) : "0";
+  const savings = hasDiscount ? (product.comparePrice! - product.price) : 0;
 
   const deliveryDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 3 + Math.floor(Math.random() * 3));
-    return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    return d.toLocaleDateString("en-IN", { weekday: "long", month: "long", day: "numeric" });
   }, []);
 
   const handlePrevImage = () => {
@@ -343,12 +344,12 @@ export default function ProductDetailModal({
                 <div className="space-y-2">
                   <div className="flex items-baseline gap-3 flex-wrap">
                     <span className="text-3xl font-bold text-foreground">
-                      ${product.price.toFixed(2)}
+                      {formatPrice(product.price)}
                     </span>
                     {hasDiscount && (
                       <>
                         <span className="text-lg text-muted-foreground line-through">
-                          ${product.comparePrice!.toFixed(2)}
+                          {formatPrice(product.comparePrice!)}
                         </span>
                         <span className="text-sm font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
                           {discountPercent}% off
@@ -363,7 +364,7 @@ export default function ProductDetailModal({
                     <div className="flex items-center gap-2">
                       <IndianRupee className="h-4 w-4 text-emerald-600" />
                       <span className="text-sm font-semibold text-emerald-700">
-                        You save ${(parseFloat(savings)).toFixed(2)}
+                        You save {formatPrice(savings)}
                       </span>
                     </div>
                   )}
@@ -378,11 +379,11 @@ export default function ProductDetailModal({
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground flex gap-2">
                       <span className="text-emerald-600 font-medium shrink-0">Bank Offer</span>
-                      10% off on XYZ Credit Cards, up to $15. On orders of $50 and above
+                      10% off on XYZ Credit Cards, up to ₹1,500. On orders of ₹5,000 and above
                     </p>
                     <p className="text-sm text-muted-foreground flex gap-2">
                       <span className="text-emerald-600 font-medium shrink-0">Bank Offer</span>
-                      5% Cashback on ABC Debit Card, max $10
+                      5% Cashback on ABC Debit Card, max ₹500
                     </p>
                     <p className="text-sm text-muted-foreground flex gap-2">
                       <span className="text-emerald-600 font-medium shrink-0">Special Price</span>
@@ -390,7 +391,7 @@ export default function ProductDetailModal({
                     </p>
                     <p className="text-sm text-muted-foreground flex gap-2">
                       <span className="text-emerald-600 font-medium shrink-0">No Cost EMI</span>
-                      starting from ${Math.ceil(product.price / 3)}/month
+                      starting from {formatPrice(Math.ceil(product.price / 3))}/month
                     </p>
                   </div>
                 </div>
@@ -401,7 +402,7 @@ export default function ProductDetailModal({
                     <MapPin className="h-4 w-4 text-emerald-600 shrink-0" />
                     <div className="flex-1">
                       <span className="text-sm font-semibold">Deliver to:</span>
-                      <span className="text-sm text-muted-foreground ml-1">New York 10001</span>
+                      <span className="text-sm text-muted-foreground ml-1">New Delhi 110001</span>
                     </div>
                     <Button variant="link" className="text-emerald-600 p-0 h-auto text-xs">Change</Button>
                   </div>
@@ -711,9 +712,9 @@ export default function ProductDetailModal({
                         {sp.name}
                       </p>
                       <div className="flex items-center gap-1 mt-0.5">
-                        <span className="text-sm font-bold">${sp.price.toFixed(2)}</span>
+                        <span className="text-sm font-bold">{formatPrice(sp.price)}</span>
                         {sp.comparePrice && (
-                          <span className="text-xs text-muted-foreground line-through">${sp.comparePrice.toFixed(2)}</span>
+                          <span className="text-xs text-muted-foreground line-through">{formatPrice(sp.comparePrice)}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-1 mt-0.5">

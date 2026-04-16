@@ -14,6 +14,7 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { useCartStore } from "@/store/cart";
+import { formatPrice } from "@/lib/utils";
 
 interface CartDrawerProps {
   open: boolean;
@@ -104,7 +105,7 @@ export default function CartDrawer({ open, onOpenChange, onCheckout }: CartDrawe
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold truncate">{item.name}</p>
                         <p className="text-sm font-bold text-emerald-600 mt-0.5">
-                          ${item.price.toFixed(2)}
+                          {formatPrice(item.price)}
                         </p>
 
                         {/* Quantity Controls */}
@@ -157,7 +158,7 @@ export default function CartDrawer({ open, onOpenChange, onCheckout }: CartDrawe
               {/* Subtotal */}
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Subtotal</span>
-                <span className="text-lg font-bold">${total.toFixed(2)}</span>
+                <span className="text-lg font-bold">{formatPrice(total)}</span>
               </div>
               <p className="text-xs text-muted-foreground">
                 Shipping and taxes calculated at checkout

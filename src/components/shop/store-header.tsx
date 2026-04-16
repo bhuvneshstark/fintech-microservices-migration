@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/store/cart";
+import { formatPrice } from "@/lib/utils";
 
 interface Product {
   id: string;
@@ -154,7 +155,7 @@ export default function StoreHeader({ onCartClick, onSearchSelect }: StoreHeader
                           <p className="text-xs text-muted-foreground">{product.category}</p>
                         </div>
                         <span className="text-sm font-semibold text-emerald-600">
-                          ${product.price.toFixed(2)}
+                          {formatPrice(product.price)}
                         </span>
                       </button>
                     ))
@@ -248,7 +249,7 @@ export default function StoreHeader({ onCartClick, onSearchSelect }: StoreHeader
                         <p className="text-xs text-muted-foreground">{product.category}</p>
                       </div>
                       <span className="font-semibold text-emerald-600">
-                        ${product.price.toFixed(2)}
+                        {formatPrice(product.price)}
                       </span>
                     </button>
                   ))}

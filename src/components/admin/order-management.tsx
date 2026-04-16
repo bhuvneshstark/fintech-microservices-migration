@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatPrice } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -187,7 +188,7 @@ export default function OrderManagement({ initialOrders }: OrderManagementProps)
         <div>
           <h2 className="text-lg font-bold">Orders ({orders.length})</h2>
           <p className="text-sm text-muted-foreground">
-            Total revenue: <span className="font-semibold text-emerald-600">${totalRevenue.toFixed(2)}</span>
+            Total revenue: <span className="font-semibold text-emerald-600">{formatPrice(totalRevenue)}</span>
           </p>
         </div>
         <Button variant="outline" onClick={fetchOrders} disabled={loading}>
@@ -281,7 +282,7 @@ export default function OrderManagement({ initialOrders }: OrderManagementProps)
                         <Badge variant="secondary" className="text-xs">{order.items.length} item{order.items.length !== 1 ? "s" : ""}</Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="text-sm font-bold">${order.total.toFixed(2)}</p>
+                        <p className="text-sm font-bold">{formatPrice(order.total)}</p>
                       </td>
                       <td className="px-4 py-3">
                         <Select value={order.status} onValueChange={(val) => updateStatus(order.id, val)}>
@@ -348,7 +349,7 @@ export default function OrderManagement({ initialOrders }: OrderManagementProps)
                     </div>
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-bold">${order.total.toFixed(2)}</p>
+                        <p className="text-sm font-bold">{formatPrice(order.total)}</p>
                         <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -436,10 +437,10 @@ export default function OrderManagement({ initialOrders }: OrderManagementProps)
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">Qty: {item.quantity} × ${item.price.toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">Qty: {item.quantity} × {formatPrice(item.price)}</p>
                         </div>
                       </div>
-                      <p className="text-sm font-bold shrink-0">${(item.price * item.quantity).toFixed(2)}</p>
+                      <p className="text-sm font-bold shrink-0">{formatPrice(item.price * item.quantity)}</p>
                     </div>
                   ))}
                 </div>
@@ -450,7 +451,7 @@ export default function OrderManagement({ initialOrders }: OrderManagementProps)
               {/* Total */}
               <div className="flex items-center justify-between">
                 <span className="text-base font-semibold">Total</span>
-                <span className="text-xl font-bold text-emerald-600">${selectedOrder.total.toFixed(2)}</span>
+                <span className="text-xl font-bold text-emerald-600">{formatPrice(selectedOrder.total)}</span>
               </div>
 
               {/* Dates */}

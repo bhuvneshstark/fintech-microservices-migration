@@ -48,6 +48,7 @@ import ProductCard, { ProductType } from "@/components/shop/product-card";
 import CartDrawer from "@/components/shop/cart-drawer";
 import Footer from "@/components/shop/footer";
 import ProductDetailModal, { ProductDetailType } from "@/components/shop/product-detail-modal";
+import { formatPrice } from "@/lib/utils";
 import DashboardStats from "@/components/admin/dashboard-stats";
 import ProductManagement from "@/components/admin/product-management";
 import OrderManagement from "@/components/admin/order-management";
@@ -118,7 +119,7 @@ const CATEGORIES = [
 ];
 
 const TRUST_FEATURES = [
-  { icon: Truck, label: "Free Shipping", desc: "On orders over $50" },
+  { icon: Truck, label: "Free Shipping", desc: "On orders over ₹499" },
   { icon: ShieldCheck, label: "Secure Payment", desc: "256-bit SSL encryption" },
   { icon: RotateCcw, label: "Easy Returns", desc: "30-day return policy" },
   { icon: Package, label: "Fast Delivery", desc: "2-5 business days" },
@@ -305,7 +306,7 @@ export default function HomePage() {
       const payRes = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: total, currency: "usd" }),
+        body: JSON.stringify({ amount: total, currency: "inr" }),
       });
       const payData = await payRes.json();
 
@@ -885,7 +886,7 @@ export default function HomePage() {
                     <p className="truncate">{item.name} <span className="text-muted-foreground">x{item.quantity}</span></p>
                   </div>
                   <span className="font-medium shrink-0">
-                    ${(item.price * item.quantity).toFixed(2)}
+                    {formatPrice(item.price * item.quantity)}
                   </span>
                 </div>
               ))}
@@ -893,7 +894,7 @@ export default function HomePage() {
             <Separator />
             <div className="flex items-center justify-between font-semibold">
               <span>Total</span>
-              <span className="text-emerald-600 text-lg">${total.toFixed(2)}</span>
+              <span className="text-emerald-600 text-lg">{formatPrice(total)}</span>
             </div>
           </div>
 
@@ -904,7 +905,7 @@ export default function HomePage() {
                 <Label htmlFor="name">Full Name *</Label>
                 <Input
                   id="name"
-                  placeholder="John Doe"
+                  placeholder="Rahul Sharma"
                   value={checkoutForm.name}
                   onChange={(e) => setCheckoutForm({ ...checkoutForm, name: e.target.value })}
                 />
@@ -914,7 +915,7 @@ export default function HomePage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="john@example.com"
+                  placeholder="rahul@example.com"
                   value={checkoutForm.email}
                   onChange={(e) => setCheckoutForm({ ...checkoutForm, email: e.target.value })}
                 />
@@ -925,7 +926,7 @@ export default function HomePage() {
               <Input
                 id="phone"
                 type="tel"
-                placeholder="+1 (555) 000-0000"
+                placeholder="+91 98765 43210"
                 value={checkoutForm.phone}
                 onChange={(e) => setCheckoutForm({ ...checkoutForm, phone: e.target.value })}
               />
@@ -934,7 +935,7 @@ export default function HomePage() {
               <Label htmlFor="address">Address *</Label>
               <Input
                 id="address"
-                placeholder="123 Main St, Apt 4B"
+                placeholder="123, Sector 15, Rohini"
                 value={checkoutForm.address}
                 onChange={(e) => setCheckoutForm({ ...checkoutForm, address: e.target.value })}
               />
@@ -943,7 +944,7 @@ export default function HomePage() {
               <Label htmlFor="city">City *</Label>
               <Input
                 id="city"
-                placeholder="New York"
+                placeholder="New Delhi"
                 value={checkoutForm.city}
                 onChange={(e) => setCheckoutForm({ ...checkoutForm, city: e.target.value })}
               />
@@ -972,7 +973,7 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                Pay ${total.toFixed(2)}
+                Pay {formatPrice(total)}
                 <ShieldCheck className="ml-2 h-4 w-4" />
               </>
             )}

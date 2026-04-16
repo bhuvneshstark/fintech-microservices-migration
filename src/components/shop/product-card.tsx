@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { ShoppingCart, Star, Eye } from "lucide-react";
+import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -172,11 +173,11 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
           {/* Price */}
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold text-foreground">
-              ${product.price.toFixed(2)}
+              {formatPrice(product.price)}
             </span>
             {hasDiscount && (
               <span className="text-sm text-muted-foreground line-through">
-                ${product.comparePrice!.toFixed(2)}
+                {formatPrice(product.comparePrice!)}
               </span>
             )}
           </div>
