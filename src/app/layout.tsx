@@ -14,27 +14,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ShopScale - Premium Online Shopping Platform",
+  title: "FineTech - Microservice Migration Dashboard",
   description:
-    "Discover premium products at unbeatable prices. Shop electronics, clothing, accessories, furniture and more with free shipping, secure payments, and easy returns.",
+    "Enterprise fintech dashboard monitoring microservices, transactions, payments, and user management with real-time analytics.",
   keywords: [
-    "online shopping",
-    "e-commerce",
-    "ShopScale",
-    "electronics",
-    "fashion",
-    "accessories",
-    "buy online",
-    "best deals",
+    "fintech",
+    "microservices",
+    "dashboard",
+    "payments",
+    "transactions",
+    "analytics",
   ],
-  authors: [{ name: "Bhuvnesh Mahawar" }],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
-  openGraph: {
-    title: "ShopScale - Premium Online Shopping",
-    description: "Shop the latest trends in electronics, fashion, and more with unbeatable prices.",
-    type: "website",
   },
 };
 

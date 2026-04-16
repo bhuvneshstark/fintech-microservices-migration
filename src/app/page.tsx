@@ -1,992 +1,894 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search,
-  Star,
-  Sparkles,
-  ArrowRight,
-  Loader2,
-  CheckCircle2,
-  Package,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  ChevronRight,
-  ShoppingCart,
-  X,
-  LayoutDashboard,
-  ShoppingBag,
-  ClipboardList,
-  Settings,
-  LogOut,
+  Activity, Users, ArrowUpRight, ArrowDownRight, CreditCard,
+  Server, TrendingUp, RefreshCw, Shield, Database, Zap,
+  ChevronRight, Filter, Download, AlertCircle, CheckCircle2,
+  XCircle, Clock, IndianRupee, Wallet, ArrowRightLeft,
+  BarChart3, PieChart, LineChart, MoreHorizontal, Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+  LineChart as RechartsLine, Line, BarChart, Bar, PieChart as RechartsPie, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from "recharts";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useCartStore } from "@/store/cart";
-import StoreHeader from "@/components/shop/store-header";
-import ProductCard, { ProductType } from "@/components/shop/product-card";
-import CartDrawer from "@/components/shop/cart-drawer";
-import Footer from "@/components/shop/footer";
-import ProductDetailModal, { ProductDetailType } from "@/components/shop/product-detail-modal";
-import { formatPrice } from "@/lib/utils";
-import DashboardStats from "@/components/admin/dashboard-stats";
-import ProductManagement from "@/components/admin/product-management";
-import OrderManagement from "@/components/admin/order-management";
+  formatCurrency, formatDate, getInitials, getStatusColor,
+  getTransactionTypeColor, getPaymentMethodIcon,
+} from "@/lib/utils";
 
-/* ─────────── Types ─────────── */
-interface CheckoutForm {
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
+// ─── Types ────────────────────────────────────────
+interface DashboardStats {
+  totalUsers: number; activeUsers: number;
+  totalTransactions: number; totalPayments: number;
+  totalRevenue: number; activeServices: number; totalServices: number;
 }
 
-interface AdminStats {
-  totalProducts: number;
-  totalOrders: number;
-  totalRevenue: number;
-  lowStockProducts: number;
-  outOfStockProducts: number;
-  ordersByStatus: { status: string; count: number }[];
-  productsByCategory: { category: string; count: number }[];
-  recentProducts: {
-    id: string;
-    name: string;
-    price: number;
-    stock: number;
-    category: string;
-    featured: boolean;
-    active: boolean;
-  }[];
-  recentOrders: {
-    id: string;
-    name: string;
-    email: string;
-    total: number;
-    status: string;
-    createdAt: string;
-    items: { name: string; quantity: number; price: number }[];
-  }[];
+interface Transaction {
+  id: string; userId: string; type: string; amount: number;
+  currency: string; status: string;
+  from: { bank: string; account: string };
+  to: { bank: string; account: string };
+  description: string; referenceId: string; createdAt: string;
 }
 
-/* ─────────── Constants ─────────── */
-const CATEGORIES = [
-  {
-    name: "Electronics",
-    description: "Gadgets, audio, and smart devices",
-    image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=600&h=400&fit=crop",
-    count: 6,
-  },
-  {
-    name: "Clothing",
-    description: "Apparel, shoes, and fashion essentials",
-    image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=600&h=400&fit=crop",
-    count: 2,
-  },
-  {
-    name: "Accessories",
-    description: "Watches, bags, and daily carry items",
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&h=400&fit=crop",
-    count: 3,
-  },
-  {
-    name: "Furniture",
-    description: "Home office and living essentials",
-    image: "https://images.unsplash.com/photo-1580480055273-228ff5388ef8?w=600&h=400&fit=crop",
-    count: 2,
-  },
-];
+interface Payment {
+  id: string; userId: string; amount: number;
+  currency: string; method: string; status: string;
+  stripePaymentId: string; orderId: string; createdAt: string;
+}
 
-const TRUST_FEATURES = [
-  { icon: Truck, label: "Free Shipping", desc: "On orders over ₹499" },
-  { icon: ShieldCheck, label: "Secure Payment", desc: "256-bit SSL encryption" },
-  { icon: RotateCcw, label: "Easy Returns", desc: "30-day return policy" },
-  { icon: Package, label: "Fast Delivery", desc: "2-5 business days" },
-];
+interface User {
+  id: string; name: string; email: string; phone: string;
+  role: string; bank: string; accountLast4: string;
+  kycVerified: boolean; status: string; createdAt: string; updatedAt: string;
+}
 
-const SORT_OPTIONS = [
-  { value: "newest", label: "Newest First" },
-  { value: "price-low", label: "Price: Low to High" },
-  { value: "price-high", label: "Price: High to Low" },
-  { value: "rating", label: "Highest Rated" },
-];
+interface ServiceInfo {
+  service: string; status: string; uptime: number;
+  responseTime: number; lastCheck: string;
+  requestsToday: number; errorsToday: number;
+}
 
-const ADMIN_TABS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "products", label: "Products", icon: ShoppingBag },
-  { id: "orders", label: "Orders", icon: ClipboardList },
-];
+interface AuditLog {
+  id: string; service: string; action: string;
+  userId: string | null; details: string; timestamp: string;
+}
 
-/* ─────────── Main Page ─────────── */
-export default function HomePage() {
-  /* State */
-  const [products, setProducts] = useState<ProductType[]>([]);
-  const [featuredProducts, setFeaturedProducts] = useState<ProductType[]>([]);
+interface HealthStatus {
+  gateway: boolean; auth: boolean; payment: boolean; transaction: boolean;
+}
+
+interface Analytics {
+  revenue: { labels: string[]; data: number[] };
+  transactionVolume: { labels: string[]; data: number[] };
+  paymentMethods: { method: string; count: number; amount: number }[];
+  transactionStatuses: { status: string; count: number }[];
+  transactionTypes: { type: string; count: number; amount: number }[];
+  serviceLatency: { service: string; responseTime: number }[];
+}
+
+const PIE_COLORS = ["#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6"];
+
+// ─── Chart Tooltips ───────────────────────────────
+function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-popover border border-border rounded-lg px-3 py-2 shadow-lg text-sm">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold text-foreground">{formatCurrency(payload[0].value)}</p>
+    </div>
+  );
+}
+
+function CountTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-popover border border-border rounded-lg px-3 py-2 shadow-lg text-sm">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold text-foreground">{payload[0].value}</p>
+    </div>
+  );
+}
+
+// ─── Main Dashboard ───────────────────────────────
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
-  const [sortBy, setSortBy] = useState("newest");
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [services, setServices] = useState<ServiceInfo[]>([]);
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [recentActivity, setRecentActivity] = useState<AuditLog[]>([]);
+  const [txPage, setTxPage] = useState(1);
+  const [txFilter, setTxFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Admin state
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminTab, setAdminTab] = useState("overview");
-  const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
-  const [adminProducts, setAdminProducts] = useState<unknown[]>([]);
-  const [adminOrders, setAdminOrders] = useState<unknown[]>([]);
-  const [adminLoading, setAdminLoading] = useState(false);
-
-  // Cart drawer
-  const [cartOpen, setCartOpen] = useState(false);
-
-  // Checkout
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [checkoutForm, setCheckoutForm] = useState<CheckoutForm>({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-  });
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");
-
-  // Success
-  const [orderSuccess, setOrderSuccess] = useState(false);
-  const [orderId, setOrderId] = useState("");
-  const successRef = useRef<HTMLDivElement>(null);
-
-  // Product Detail Modal
-  const [detailProduct, setDetailProduct] = useState<ProductDetailType | null>(null);
-
-  // Cart store
-  const items = useCartStore((s) => s.items);
-  const getTotal = useCartStore((s) => s.getTotal);
-  const clearCart = useCartStore((s) => s.clearCart);
-  const addItem = useCartStore((s) => s.addItem);
-
-  const total = getTotal();
-
-  /* Fetch products */
-  const fetchProducts = useCallback(async (sort: string, category?: string | null) => {
+  // ─── Seed & Fetch ───────────────────────────
+  const fetchData = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (sort) params.set("sort", sort);
-      if (category) params.set("category", category);
+      await fetch("/api/seed", { method: "POST" });
 
-      const [productsRes, featuredRes] = await Promise.all([
-        fetch(`/api/products?${params.toString()}`),
-        fetch("/api/products?featured=true"),
+      const [healthRes, dashRes, txnRes, payRes, userRes, svcRes, logRes, analyticsRes] = await Promise.all([
+        fetch("/api/health"),
+        fetch("/api/dashboard"),
+        fetch("/api/transactions?limit=50"),
+        fetch("/api/payments?limit=50"),
+        fetch("/api/users?limit=20"),
+        fetch("/api/services"),
+        fetch("/api/services/logs?limit=50"),
+        fetch("/api/analytics"),
       ]);
-      const productsData = await productsRes.json();
-      const featuredData = await featuredRes.json();
 
-      if (productsData.success) setProducts(productsData.products);
-      if (featuredData.success) setFeaturedProducts(featuredData.products);
-    } catch {
-      // Silently handle
+      const healthData = await healthRes.json();
+      const dashData = await dashRes.json();
+      const txnData = await txnRes.json();
+      const payData = await payRes.json();
+      const userData = await userRes.json();
+      const svcData = await svcRes.json();
+      const logData = await logRes.json();
+      const analyticsData = await analyticsRes.json();
+
+      if (healthData.success !== false) setHealth(healthData);
+      if (dashData.success) {
+        setStats(dashData.stats);
+        setRecentActivity(dashData.recentActivity || []);
+      }
+      if (txnData.success) setTransactions(txnData.items || []);
+      if (payData.success) setPayments(payData.items || []);
+      if (userData.success) setUsers(userData.items || []);
+      if (svcData.success) setServices(svcData.services || []);
+      if (logData.success) setLogs(logData.logs || []);
+      if (analyticsData.success) setAnalytics(analyticsData);
+    } catch (err) {
+      console.error("Fetch error:", err);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  /* Fetch admin data */
-  const fetchAdminData = useCallback(async (tab: string) => {
-    setAdminLoading(true);
-    try {
-      const promises: Promise<void>[] = [];
-
-      if (tab === "overview" || !adminStats) {
-        promises.push(
-          fetch("/api/admin/stats")
-            .then((r) => r.json())
-            .then((data) => {
-              if (data.success) {
-                setAdminStats(data.stats);
-                setAdminProducts(data.stats.recentProducts);
-                setAdminOrders(data.stats.recentOrders);
-              }
-            })
-            .catch(() => {})
-        );
-      }
-
-      if (tab === "products" && adminProducts.length === 0) {
-        promises.push(
-          fetch("/api/products?limit=100")
-            .then((r) => r.json())
-            .then((data) => {
-              if (data.success) setAdminProducts(data.products);
-            })
-            .catch(() => {})
-        );
-      }
-
-      if (tab === "orders" && adminOrders.length === 0) {
-        promises.push(
-          fetch("/api/orders")
-            .then((r) => r.json())
-            .then((data) => {
-              if (data.success) setAdminOrders(data.orders);
-            })
-            .catch(() => {})
-        );
-      }
-
-      await Promise.all(promises);
-    } catch {
-      // silent
-    } finally {
-      setAdminLoading(false);
-    }
-  }, [adminStats, adminProducts.length, adminOrders.length]);
-
-  /* Seed & fetch on mount */
   useEffect(() => {
-    async function init() {
-      try {
-        await fetch("/api/seed", { method: "POST" });
-      } catch {
-        // Already seeded
-      }
-      await fetchProducts("newest");
-    }
-    init();
-  }, [fetchProducts]);
+    fetchData();
+  }, [fetchData]);
 
-  /* Re-fetch on sort/category change */
-  useEffect(() => {
-    fetchProducts(sortBy, activeCategory);
-  }, [sortBy, activeCategory, fetchProducts]);
+  // ─── Filter Transactions ────────────────────
+  const filteredTransactions = txFilter === "all"
+    ? transactions
+    : transactions.filter((t) => t.status === txFilter);
 
-  /* Fetch admin data when tab changes */
-  useEffect(() => {
-    if (isAdmin) fetchAdminData(adminTab);
-  }, [isAdmin, adminTab, fetchAdminData]);
+  const filteredUsers = searchQuery
+    ? users.filter((u) => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()))
+    : users;
 
-  /* Scroll to success */
-  useEffect(() => {
-    if (orderSuccess && successRef.current) {
-      successRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [orderSuccess]);
-
-  /* Handle checkout */
-  const handleCheckout = async () => {
-    if (!checkoutForm.name || !checkoutForm.email || !checkoutForm.phone || !checkoutForm.address || !checkoutForm.city) {
-      setCheckoutError("Please fill in all fields");
-      return;
-    }
-    if (items.length === 0) return;
-
-    setCheckoutLoading(true);
-    setCheckoutError("");
-
-    try {
-      const payRes = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: total, currency: "inr" }),
-      });
-      const payData = await payRes.json();
-
-      if (!payData.success) {
-        setCheckoutError(payData.error || "Payment failed. Please try again.");
-        setCheckoutLoading(false);
-        return;
-      }
-
-      const orderRes = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: checkoutForm.name,
-          email: checkoutForm.email,
-          phone: checkoutForm.phone,
-          address: checkoutForm.address,
-          city: checkoutForm.city,
-          total,
-          items: items.map((item) => ({
-            productId: item.productId,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            image: item.image,
-          })),
-        }),
-      });
-      const orderData = await orderRes.json();
-
-      if (orderData.success) {
-        setOrderId(orderData.order.id);
-        clearCart();
-        setCheckoutOpen(false);
-        setOrderSuccess(true);
-        setCheckoutForm({ name: "", email: "", phone: "", address: "", city: "" });
-      } else {
-        setCheckoutError("Failed to create order. Please try again.");
-      }
-    } catch {
-      setCheckoutError("Something went wrong. Please try again.");
-    } finally {
-      setCheckoutLoading(false);
-    }
-  };
-
-  const scrollToProducts = () => {
-    document.getElementById("all-products")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  return (
-    <div className="min-h-screen flex flex-col bg-background">
-      {/* ─── Header ─── */}
-      <StoreHeader
-        onCartClick={() => setCartOpen(true)}
-        onSearchSelect={(product) => {
-          setDetailProduct(product);
-        }}
-      />
-
-      {/* ─── Admin Toggle Bar ─── */}
-      <div className="border-b border-border/40 bg-muted/30">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-11">
-            <div className="flex items-center gap-2">
-              {isAdmin ? (
-                <>
-                  {ADMIN_TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setAdminTab(tab.id)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                        adminTab === tab.id
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                      }`}
-                    >
-                      <tab.icon className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">{tab.label}</span>
-                    </button>
-                  ))}
-                </>
-              ) : null}
-            </div>
-            <Button
-              variant={isAdmin ? "default" : "ghost"}
-              size="sm"
-              className={`text-xs h-8 ${isAdmin ? "bg-foreground text-background hover:bg-foreground/90" : "hover:bg-muted"}`}
-              onClick={() => {
-                setIsAdmin(!isAdmin);
-                if (!isAdmin) setAdminTab("overview");
-              }}
-            >
-              {isAdmin ? (
-                <>
-                  <LogOut className="h-3.5 w-3.5 mr-1.5" />
-                  Exit Admin
-                </>
-              ) : (
-                <>
-                  <Settings className="h-3.5 w-3.5 mr-1.5" />
-                  Admin Panel
-                </>
-              )}
-            </Button>
-          </div>
+  // ─── Loading Skeleton ────────────────────────
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8">
+        <div className="mb-6 space-y-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-96" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-80 rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
         </div>
       </div>
+    );
+  }
 
-      <main className="flex-1">
-        <AnimatePresence mode="wait">
-          {isAdmin ? (
-            /* ═══════════ ADMIN DASHBOARD ═══════════ */
-            <motion.section
-              key="admin"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
-            >
-              <div className="mb-6">
-                <h1 className="text-2xl sm:text-3xl font-bold">Admin Dashboard</h1>
-                <p className="text-muted-foreground mt-1">Manage your store products and orders</p>
+  return (
+    <div className="min-h-screen bg-background">
+      {/* ─── Header ─── */}
+      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                <Activity className="h-5 w-5" />
               </div>
+              <div>
+                <h1 className="text-lg font-bold text-foreground">FineTech Dashboard</h1>
+                <p className="text-xs text-muted-foreground hidden sm:block">Microservice Architecture Monitor</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {/* Service Health Badges */}
+              <div className="hidden md:flex items-center gap-1.5">
+                {health && (
+                  <>
+                    <Badge variant="outline" className={health.gateway ? "border-emerald-500 text-emerald-600" : "border-red-500 text-red-600"}>
+                      <div className={`h-1.5 w-1.5 rounded-full mr-1.5 ${health.gateway ? "bg-emerald-500" : "bg-red-500"}`} />
+                      Gateway
+                    </Badge>
+                    <Badge variant="outline" className={health.auth ? "border-emerald-500 text-emerald-600" : "border-red-500 text-red-600"}>
+                      <div className={`h-1.5 w-1.5 rounded-full mr-1.5 ${health.auth ? "bg-emerald-500" : "bg-red-500"}`} />
+                      Auth
+                    </Badge>
+                    <Badge variant="outline" className={health.payment ? "border-emerald-500 text-emerald-600" : "border-red-500 text-red-600"}>
+                      <div className={`h-1.5 w-1.5 rounded-full mr-1.5 ${health.payment ? "bg-emerald-500" : "bg-red-500"}`} />
+                      Payment
+                    </Badge>
+                    <Badge variant="outline" className={health.transaction ? "border-emerald-500 text-emerald-600" : "border-red-500 text-red-600"}>
+                      <div className={`h-1.5 w-1.5 rounded-full mr-1.5 ${health.transaction ? "bg-emerald-500" : "bg-red-500"}`} />
+                      Txn
+                    </Badge>
+                  </>
+                )}
+              </div>
+              <Button variant="ghost" size="icon" onClick={fetchData} className="h-9 w-9">
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
 
-              {adminLoading && !adminStats && !adminProducts.length && !adminOrders.length ? (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="space-y-2">
-                        <Skeleton className="h-28 w-full rounded-xl" />
-                      </div>
-                    ))}
+      {/* ─── Main Content ─── */}
+      <main className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="mb-6 bg-muted/60 p-1 h-auto flex-wrap">
+            <TabsTrigger value="overview" className="gap-1.5 text-sm">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="transactions" className="gap-1.5 text-sm">
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+              Transactions
+            </TabsTrigger>
+            <TabsTrigger value="payments" className="gap-1.5 text-sm">
+              <CreditCard className="h-3.5 w-3.5" />
+              Payments
+            </TabsTrigger>
+            <TabsTrigger value="users" className="gap-1.5 text-sm">
+              <Users className="h-3.5 w-3.5" />
+              Users
+            </TabsTrigger>
+            <TabsTrigger value="services" className="gap-1.5 text-sm">
+              <Server className="h-3.5 w-3.5" />
+              Services
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="gap-1.5 text-sm">
+              <LineChart className="h-3.5 w-3.5" />
+              Analytics
+            </TabsTrigger>
+          </TabsList>
+
+          {/* ═══════════ OVERVIEW TAB ═══════════ */}
+          <TabsContent value="overview" className="space-y-6">
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard
+                title="Total Users"
+                value={stats?.totalUsers || 0}
+                subtitle={`${stats?.activeUsers || 0} active`}
+                icon={Users}
+                iconColor="text-blue-600"
+                iconBg="bg-blue-100"
+                trend="+12%"
+              />
+              <StatCard
+                title="Total Revenue"
+                value={formatCurrency(stats?.totalRevenue || 0)}
+                subtitle={`${stats?.totalTransactions || 0} transactions`}
+                icon={IndianRupee}
+                iconColor="text-emerald-600"
+                iconBg="bg-emerald-100"
+                trend="+8.5%"
+              />
+              <StatCard
+                title="Total Payments"
+                value={stats?.totalPayments || 0}
+                subtitle="All payment methods"
+                icon={CreditCard}
+                iconColor="text-purple-600"
+                iconBg="bg-purple-100"
+                trend="+15%"
+              />
+              <StatCard
+                title="Active Services"
+                value={`${stats?.activeServices || 0}/${stats?.totalServices || 4}`}
+                subtitle="All systems operational"
+                icon={Server}
+                iconColor="text-amber-600"
+                iconBg="bg-amber-100"
+                trend="99.8%"
+              />
+            </div>
+
+            {/* Charts Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Revenue Chart */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Revenue Overview</CardTitle>
+                  <CardDescription>Transaction revenue over the last 30 days</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.revenue && (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <RechartsLine data={analytics.revenue.labels.map((label, i) => ({ label, value: analytics.revenue.data[i] }))}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="label" tick={{ fontSize: 11 }} className="text-muted-foreground" interval={4} />
+                        <YAxis tick={{ fontSize: 11 }} className="text-muted-foreground" tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`} />
+                        <Tooltip content={<CurrencyTooltip />} />
+                        <Line type="monotone" dataKey="value" stroke="#10b981" strokeWidth={2} dot={false} />
+                      </RechartsLine>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Transaction Status Pie */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Transaction Status</CardTitle>
+                  <CardDescription>Breakdown by status</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.transactionStatuses && (
+                    <ResponsiveContainer width="100%" height={200}>
+                      <RechartsPie>
+                        <Pie
+                          data={analytics.transactionStatuses}
+                          dataKey="count"
+                          nameKey="status"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={50}
+                          outerRadius={80}
+                          paddingAngle={3}
+                        >
+                          {analytics.transactionStatuses.map((_, index) => (
+                            <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                        <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+                      </RechartsPie>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Services + Activity */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Service Health */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base font-semibold">Service Health</CardTitle>
+                    <Badge variant="outline" className="text-xs">
+                      <Zap className="h-3 w-3 mr-1 text-emerald-500" />
+                      Live
+                    </Badge>
                   </div>
-                  <Skeleton className="h-64 w-full rounded-xl" />
-                </div>
-              ) : (
-                <>
-                  {adminTab === "overview" && adminStats && (
-                    <DashboardStats stats={adminStats} />
-                  )}
-
-                  {adminTab === "products" && (
-                    <ProductManagement initialProducts={adminProducts as Parameters<typeof ProductManagement>[0]["initialProducts"]} />
-                  )}
-
-                  {adminTab === "orders" && (
-                    <OrderManagement initialOrders={adminOrders as Parameters<typeof OrderManagement>[0]["initialOrders"]} />
-                  )}
-                </>
-              )}
-            </motion.section>
-          ) : (
-            /* ═══════════ STORE FRONT ═══════════ */
-            <motion.div
-              key="store"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {/* ─── Hero Section ─── */}
-              <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700">
-                {/* Background decoration */}
-                <div className="absolute inset-0 overflow-hidden">
-                  <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
-                  <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full bg-emerald-400/10 blur-3xl" />
-                </div>
-
-                <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32">
-                  <div className="max-w-3xl">
-                    <motion.div
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.6 }}
-                    >
-                      <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/25 backdrop-blur-sm px-3 py-1 text-sm">
-                        <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                        New Collection Available
-                      </Badge>
-                    </motion.div>
-
-                    <motion.h1
-                      className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.6, delay: 0.1 }}
-                    >
-                      Shop the Latest
-                      <span className="block text-emerald-200">Trends</span>
-                    </motion.h1>
-
-                    <motion.p
-                      className="mt-4 max-w-xl text-lg text-emerald-100/90 sm:mt-6"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.6, delay: 0.2 }}
-                    >
-                      Discover premium products at unbeatable prices. From tech gadgets to fashion essentials — find everything you need.
-                    </motion.p>
-
-                    <motion.div
-                      className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.6, delay: 0.3 }}
-                    >
-                      <div className="relative flex-1 max-w-md">
-                        <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          placeholder="Search products..."
-                          className="pl-11 h-12 bg-white/95 backdrop-blur-sm border-0 shadow-lg text-base focus-visible:ring-white/30"
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && e.currentTarget.value.trim()) {
-                              scrollToProducts();
-                            }
-                          }}
-                        />
-                      </div>
-                      <Button
-                        size="lg"
-                        className="h-12 bg-white text-emerald-700 hover:bg-emerald-50 shadow-lg font-semibold px-8"
-                        onClick={scrollToProducts}
-                      >
-                        Explore Now
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </motion.div>
-                  </div>
-                </div>
-              </section>
-
-              {/* ─── Trust Features Bar ─── */}
-              <section className="border-b border-border/40 bg-muted/30">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                  <div className="grid grid-cols-2 gap-4 py-6 md:grid-cols-4">
-                    {TRUST_FEATURES.map((feature, i) => (
-                      <motion.div
-                        key={feature.label}
-                        className="flex items-center gap-3"
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
-                      >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-                          <feature.icon className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">{feature.label}</p>
-                          <p className="text-xs text-muted-foreground hidden sm:block">{feature.desc}</p>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              </section>
-
-              {/* ─── Featured Products ─── */}
-              <section className="py-12 sm:py-16">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                  <motion.div
-                    className="flex items-center justify-between mb-8"
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.4 }}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <Sparkles className="h-5 w-5 text-amber-500" />
-                        <span className="text-sm font-semibold uppercase tracking-wider text-amber-600">
-                          Featured
-                        </span>
-                      </div>
-                      <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                        Trending Products
-                      </h2>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 hidden sm:flex"
-                      onClick={scrollToProducts}
-                    >
-                      View All
-                      <ChevronRight className="ml-1 h-4 w-4" />
-                    </Button>
-                  </motion.div>
-
-                  {loading ? (
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="space-y-3">
-                          <Skeleton className="aspect-square w-full rounded-xl" />
-                          <Skeleton className="h-4 w-3/4" />
-                          <Skeleton className="h-4 w-1/2" />
-                          <Skeleton className="h-10 w-full" />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                      {featuredProducts.slice(0, 4).map((product, i) => (
-                        <ProductCard
-                          key={product.id}
-                          product={product}
-                          index={i}
-                          onViewDetail={(p) => setDetailProduct(p)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              {/* ─── Categories ─── */}
-              <section className="py-12 sm:py-16 bg-muted/30">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                  <motion.div
-                    className="text-center mb-10"
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.4 }}
-                  >
-                    <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                      Shop by Category
-                    </h2>
-                    <p className="mt-2 text-muted-foreground">
-                      Browse our curated collections across all categories
-                    </p>
-                  </motion.div>
-
-                  <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
-                    {CATEGORIES.map((cat, i) => (
-                      <motion.button
-                        key={cat.name}
-                        initial={{ opacity: 0, y: 25 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.4, delay: i * 0.08 }}
-                        whileHover={{ y: -4 }}
-                        onClick={() => {
-                          setActiveCategory(activeCategory === cat.name ? null : cat.name);
-                          scrollToProducts();
-                        }}
-                        className={`group relative overflow-hidden rounded-2xl text-left transition-all duration-300 shadow-sm hover:shadow-lg aspect-[4/3] sm:aspect-auto sm:h-48 ${
-                          activeCategory === cat.name
-                            ? "ring-2 ring-emerald-500 ring-offset-2"
-                            : ""
-                        }`}
-                      >
-                        <img
-                          src={cat.image}
-                          alt={cat.name}
-                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                          loading="lazy"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10 group-hover:from-black/80 group-hover:via-black/40 group-hover:to-black/20 transition-all" />
-                        <div className="relative z-10 flex flex-col justify-end h-full p-5 sm:p-6">
-                          <h3 className="text-lg font-bold text-white">{cat.name}</h3>
-                          <p className="mt-1 text-sm text-white/80">{cat.description}</p>
-                          <div className="mt-3 flex items-center gap-1 text-sm font-medium text-white/90 group-hover:text-white">
-                            {cat.count} products
-                            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {services.map((svc) => (
+                      <div key={svc.service} className="flex items-center justify-between p-3 rounded-lg border border-border/50">
+                        <div className="flex items-center gap-3">
+                          <div className={`h-2.5 w-2.5 rounded-full ${svc.status === "healthy" ? "bg-emerald-500" : "bg-amber-500"}`} />
+                          <div>
+                            <p className="text-sm font-medium capitalize">{svc.service.replace("-", " ")}</p>
+                            <p className="text-xs text-muted-foreground">{svc.requestsToday} requests today</p>
                           </div>
                         </div>
-                      </motion.button>
+                        <div className="text-right">
+                          <p className="text-sm font-semibold text-emerald-600">{svc.uptime}%</p>
+                          <p className="text-xs text-muted-foreground">{svc.responseTime}ms</p>
+                        </div>
+                      </div>
                     ))}
                   </div>
+                </CardContent>
+              </Card>
 
-                  {activeCategory && (
-                    <motion.div
-                      className="mt-6 flex justify-center"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                    >
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="border-emerald-600 text-emerald-600 hover:bg-emerald-50"
-                        onClick={() => setActiveCategory(null)}
-                      >
-                        <X className="h-3.5 w-3.5 mr-1.5" />
-                        Clear filter: {activeCategory}
-                      </Button>
-                    </motion.div>
-                  )}
-                </div>
-              </section>
-
-              {/* ─── All Products ─── */}
-              <section id="all-products" className="py-12 sm:py-16 scroll-mt-20">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                  <motion.div
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8"
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.4 }}
-                  >
-                    <div>
-                      <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                        {activeCategory ? activeCategory : "All Products"}
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {loading ? "Loading..." : `${products.length} products found`}
-                      </p>
-                    </div>
-                    <Select value={sortBy} onValueChange={setSortBy}>
-                      <SelectTrigger className="w-full sm:w-[200px]">
-                        <SelectValue placeholder="Sort by" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SORT_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </motion.div>
-
-                  {loading ? (
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                      {Array.from({ length: 8 }).map((_, i) => (
-                        <div key={i} className="space-y-3">
-                          <Skeleton className="aspect-square w-full rounded-xl" />
-                          <Skeleton className="h-4 w-3/4" />
-                          <Skeleton className="h-4 w-1/2" />
-                          <Skeleton className="h-10 w-full" />
+              {/* Recent Activity */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-semibold">Recent Activity</CardTitle>
+                  <CardDescription>Latest system events</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-[320px]">
+                    <div className="space-y-2">
+                      {recentActivity.map((log) => (
+                        <div key={log.id} className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-muted/50 transition-colors">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted shrink-0 mt-0.5">
+                            <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{log.action.replace(/\./g, " → ")}</p>
+                            <p className="text-xs text-muted-foreground">{log.service} • {formatDate(log.timestamp)}</p>
+                          </div>
                         </div>
                       ))}
                     </div>
-                  ) : products.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted mb-4">
-                        <Search className="h-8 w-8 text-muted-foreground" />
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          {/* ═══════════ TRANSACTIONS TAB ═══════════ */}
+          <TabsContent value="transactions" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Transactions</h2>
+                <p className="text-sm text-muted-foreground">Monitor all financial transactions</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={txFilter} onValueChange={setTxFilter}>
+                  <SelectTrigger className="w-[140px] h-9 text-sm">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
+                    <SelectItem value="failed">Failed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={fetchData}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            <Card>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border/60 bg-muted/30">
+                        <th className="text-left font-medium text-muted-foreground p-3">Reference</th>
+                        <th className="text-left font-medium text-muted-foreground p-3">Description</th>
+                        <th className="text-left font-medium text-muted-foreground p-3 hidden sm:table-cell">Type</th>
+                        <th className="text-right font-medium text-muted-foreground p-3">Amount</th>
+                        <th className="text-left font-medium text-muted-foreground p-3 hidden md:table-cell">From → To</th>
+                        <th className="text-center font-medium text-muted-foreground p-3">Status</th>
+                        <th className="text-left font-medium text-muted-foreground p-3 hidden lg:table-cell">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTransactions.slice(0, 20).map((txn) => (
+                        <tr key={txn.id} className="border-b border-border/30 hover:bg-muted/30 transition-colors">
+                          <td className="p-3">
+                            <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{txn.referenceId.slice(0, 12)}</code>
+                          </td>
+                          <td className="p-3 max-w-[200px] truncate">
+                            <span className="text-sm">{txn.description}</span>
+                          </td>
+                          <td className="p-3 hidden sm:table-cell">
+                            <Badge variant="outline" className={`text-xs ${getTransactionTypeColor(txn.type)}`}>
+                              {txn.type}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-right font-semibold">{formatCurrency(txn.amount)}</td>
+                          <td className="p-3 hidden md:table-cell">
+                            <span className="text-xs text-muted-foreground">
+                              {txn.from.bank} → {txn.to.bank}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <Badge variant="outline" className={`text-xs ${getStatusColor(txn.status)}`}>
+                              {txn.status}
+                            </Badge>
+                          </td>
+                          <td className="p-3 hidden lg:table-cell">
+                            <span className="text-xs text-muted-foreground">{formatDate(txn.createdAt)}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ═══════════ PAYMENTS TAB ═══════════ */}
+          <TabsContent value="payments" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Payments</h2>
+                <p className="text-sm text-muted-foreground">Payment processing and tracking</p>
+              </div>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={fetchData}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh
+              </Button>
+            </div>
+
+            {/* Payment Methods Summary */}
+            {analytics?.paymentMethods && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {analytics.paymentMethods.map((pm) => (
+                  <Card key={pm.method}>
+                    <CardContent className="p-4 flex items-center gap-3">
+                      <div className="text-2xl">{getPaymentMethodIcon(pm.method)}</div>
+                      <div>
+                        <p className="text-sm font-medium capitalize">{pm.method}</p>
+                        <p className="text-xs text-muted-foreground">{pm.count} payments</p>
+                        <p className="text-sm font-semibold text-emerald-600">{formatCurrency(pm.amount)}</p>
                       </div>
-                      <h3 className="text-lg font-semibold">No products found</h3>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Try a different category or sort option
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-                      {products.map((product, i) => (
-                        <ProductCard
-                          key={product.id}
-                          product={product}
-                          index={i}
-                          onViewDetail={(p) => setDetailProduct(p)}
-                        />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            <Card>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border/60 bg-muted/30">
+                        <th className="text-left font-medium text-muted-foreground p-3">Order ID</th>
+                        <th className="text-left font-medium text-muted-foreground p-3">Method</th>
+                        <th className="text-right font-medium text-muted-foreground p-3">Amount</th>
+                        <th className="text-center font-medium text-muted-foreground p-3">Status</th>
+                        <th className="text-left font-medium text-muted-foreground p-3 hidden sm:table-cell">Stripe ID</th>
+                        <th className="text-left font-medium text-muted-foreground p-3 hidden md:table-cell">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payments.map((pay) => (
+                        <tr key={pay.id} className="border-b border-border/30 hover:bg-muted/30 transition-colors">
+                          <td className="p-3">
+                            <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{pay.orderId.slice(0, 12)}</code>
+                          </td>
+                          <td className="p-3">
+                            <span className="flex items-center gap-1.5 text-sm">
+                              <span>{getPaymentMethodIcon(pay.method)}</span>
+                              <span className="capitalize">{pay.method}</span>
+                            </span>
+                          </td>
+                          <td className="p-3 text-right font-semibold">{formatCurrency(pay.amount)}</td>
+                          <td className="p-3 text-center">
+                            <Badge variant="outline" className={`text-xs ${getStatusColor(pay.status)}`}>
+                              {pay.status}
+                            </Badge>
+                          </td>
+                          <td className="p-3 hidden sm:table-cell">
+                            <code className="text-xs text-muted-foreground font-mono">{pay.stripePaymentId.slice(0, 16)}</code>
+                          </td>
+                          <td className="p-3 hidden md:table-cell">
+                            <span className="text-xs text-muted-foreground">{formatDate(pay.createdAt)}</span>
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-                  )}
+                    </tbody>
+                  </table>
                 </div>
-              </section>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-              {/* ─── Order Success ─── */}
-              <AnimatePresence>
-                {orderSuccess && (
-                  <motion.section
-                    ref={successRef}
-                    className="py-12 sm:py-16 bg-emerald-50"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <div className="mx-auto max-w-lg px-4 sm:px-6">
-                      <motion.div
-                        className="text-center space-y-4"
-                        initial={{ scale: 0.8, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                      >
-                        <motion.div
-                          className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100"
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 200,
-                            damping: 15,
-                            delay: 0.3,
-                          }}
-                        >
-                          <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-                        </motion.div>
-                        <div>
-                          <h2 className="text-2xl font-bold text-emerald-800">
-                            Order Placed Successfully!
-                          </h2>
-                          <p className="mt-2 text-emerald-700">
-                            Thank you for your purchase. Your order has been confirmed.
-                          </p>
+          {/* ═══════════ USERS TAB ═══════════ */}
+          <TabsContent value="users" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Users</h2>
+                <p className="text-sm text-muted-foreground">{users.length} registered users</p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search users..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 h-9"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredUsers.map((user) => (
+                <Card key={user.id} className="hover:shadow-md transition-shadow">
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-semibold">
+                          {getInitials(user.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold truncate">{user.name}</p>
+                          <Badge variant="outline" className={`text-xs shrink-0 ${getStatusColor(user.status)}`}>
+                            {user.status}
+                          </Badge>
                         </div>
-                        <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-2 text-sm font-medium text-emerald-800">
-                          Order ID: {orderId.slice(0, 8).toUpperCase()}
+                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                        <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Shield className="h-3 w-3" />
+                            {user.role}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Database className="h-3 w-3" />
+                            {user.bank}
+                          </span>
+                          <span>****{user.accountLast4}</span>
                         </div>
-                        <p className="text-sm text-emerald-600/80">
-                          You will receive a confirmation email shortly.
-                        </p>
-                        <Button
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                          onClick={() => setOrderSuccess(false)}
-                        >
-                          Continue Shopping
-                        </Button>
-                      </motion.div>
+                        <div className="flex items-center gap-1 mt-1.5">
+                          {user.kycVerified ? (
+                            <span className="flex items-center gap-1 text-xs text-emerald-600">
+                              <CheckCircle2 className="h-3 w-3" /> KYC Verified
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-xs text-amber-600">
+                              <AlertCircle className="h-3 w-3" /> KYC Pending
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </motion.section>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
-
-      {/* ─── Cart Drawer ─── */}
-      <CartDrawer
-        open={cartOpen}
-        onOpenChange={setCartOpen}
-        onCheckout={() => {
-          if (items.length === 0) return;
-          setCartOpen(false);
-          setCheckoutOpen(true);
-        }}
-      />
-
-      {/* ─── Product Detail Modal (Flipkart/Amazon Style) ─── */}
-      {detailProduct && (
-        <ProductDetailModal
-          key={detailProduct.id}
-          product={detailProduct}
-          onClose={() => setDetailProduct(null)}
-          onAddToCart={(product, qty) => {
-            addItem({
-              productId: product.id,
-              name: product.name,
-              price: product.price,
-              image: product.image,
-              quantity: qty,
-            });
-          }}
-          onNavigateToProduct={(p) => setDetailProduct(p)}
-          similarProducts={products
-            .filter((p) => p.category === detailProduct.category && p.id !== detailProduct.id)
-            .slice(0, 6) as ProductDetailType[]}
-        />
-      )}
-
-      {/* ─── Checkout Modal ─── */}
-      <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" />
-              Checkout
-            </DialogTitle>
-            <DialogDescription>
-              Complete your purchase by filling in your details
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Order Summary */}
-          <div className="rounded-xl border border-border/50 bg-muted/30 p-4 space-y-3">
-            <h4 className="text-sm font-semibold text-foreground">Order Summary</h4>
-            <div className="space-y-2 max-h-40 overflow-y-auto">
-              {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-3 text-sm">
-                  <div className="h-10 w-10 rounded-lg overflow-hidden bg-muted shrink-0">
-                    <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate">{item.name} <span className="text-muted-foreground">x{item.quantity}</span></p>
-                  </div>
-                  <span className="font-medium shrink-0">
-                    {formatPrice(item.price * item.quantity)}
-                  </span>
-                </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
-            <Separator />
-            <div className="flex items-center justify-between font-semibold">
-              <span>Total</span>
-              <span className="text-emerald-600 text-lg">{formatPrice(total)}</span>
-            </div>
-          </div>
+          </TabsContent>
 
-          {/* Form */}
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
-                <Input
-                  id="name"
-                  placeholder="Rahul Sharma"
-                  value={checkoutForm.name}
-                  onChange={(e) => setCheckoutForm({ ...checkoutForm, name: e.target.value })}
-                />
+          {/* ═══════════ SERVICES TAB ═══════════ */}
+          <TabsContent value="services" className="space-y-4">
+            <div>
+              <h2 className="text-xl font-bold">Microservices</h2>
+              <p className="text-sm text-muted-foreground">Monitor service health, metrics, and logs</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Service Details */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Service Status</h3>
+                {services.map((svc) => (
+                  <Card key={svc.service}>
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                          <Server className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-semibold capitalize">{svc.service.replace("-", " ")}</span>
+                        </div>
+                        <Badge className={getStatusColor(svc.status)}>
+                          {svc.status}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Uptime</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Progress value={svc.uptime} className="h-1.5 flex-1" />
+                            <span className="font-medium text-xs">{svc.uptime}%</span>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Response Time</p>
+                          <p className="font-medium mt-1">{svc.responseTime}ms</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Requests Today</p>
+                          <p className="font-medium mt-1">{svc.requestsToday.toLocaleString()}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Errors Today</p>
+                          <p className="font-medium mt-1 text-red-600">{svc.errorsToday}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email *</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="rahul@example.com"
-                  value={checkoutForm.email}
-                  onChange={(e) => setCheckoutForm({ ...checkoutForm, email: e.target.value })}
-                />
+
+              {/* Audit Logs */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Audit Logs</h3>
+                <Card>
+                  <CardContent className="p-0">
+                    <ScrollArea className="h-[500px]">
+                      <div className="divide-y divide-border/50">
+                        {logs.map((log) => (
+                          <div key={log.id} className="p-3 hover:bg-muted/30 transition-colors">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-medium truncate">
+                                {log.action.replace(/\./g, " → ")}
+                              </span>
+                              <Badge variant="outline" className="text-xs shrink-0 capitalize">
+                                {log.service.replace("-", " ")}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {log.details} • {formatDate(log.timestamp)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">Phone *</Label>
-              <Input
-                id="phone"
-                type="tel"
-                placeholder="+91 98765 43210"
-                value={checkoutForm.phone}
-                onChange={(e) => setCheckoutForm({ ...checkoutForm, phone: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Address *</Label>
-              <Input
-                id="address"
-                placeholder="123, Sector 15, Rohini"
-                value={checkoutForm.address}
-                onChange={(e) => setCheckoutForm({ ...checkoutForm, address: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="city">City *</Label>
-              <Input
-                id="city"
-                placeholder="New Delhi"
-                value={checkoutForm.city}
-                onChange={(e) => setCheckoutForm({ ...checkoutForm, city: e.target.value })}
-              />
-            </div>
-          </div>
+          </TabsContent>
 
-          {checkoutError && (
-            <motion.p
-              initial={{ opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-sm text-red-500 bg-red-50 rounded-lg px-3 py-2"
-            >
-              {checkoutError}
-            </motion.p>
-          )}
+          {/* ═══════════ ANALYTICS TAB ═══════════ */}
+          <TabsContent value="analytics" className="space-y-6">
+            <div>
+              <h2 className="text-xl font-bold">Analytics</h2>
+              <p className="text-sm text-muted-foreground">Detailed charts and metrics</p>
+            </div>
 
-          <Button
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold text-base"
-            disabled={checkoutLoading}
-            onClick={handleCheckout}
-          >
-            {checkoutLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Processing Payment...
-              </>
-            ) : (
-              <>
-                Pay {formatPrice(total)}
-                <ShieldCheck className="ml-2 h-4 w-4" />
-              </>
-            )}
-          </Button>
-        </DialogContent>
-      </Dialog>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Revenue Chart */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Revenue Trend (30 Days)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.revenue && (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <RechartsLine data={analytics.revenue.labels.map((label, i) => ({ label, value: analytics.revenue.data[i] }))}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={4} />
+                        <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`} />
+                        <Tooltip content={<CurrencyTooltip />} />
+                        <Line type="monotone" dataKey="value" stroke="#10b981" strokeWidth={2} dot={false} />
+                      </RechartsLine>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
 
-      {/* ─── Footer ─── */}
-      <Footer
-        onCategoryClick={(cat) => setActiveCategory(cat)}
-        onSortChange={setSortBy}
-        onScrollToProducts={scrollToProducts}
-      />
+              {/* Transaction Volume */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Transaction Volume</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.transactionVolume && (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <BarChart data={analytics.transactionVolume.labels.map((label, i) => ({ label, count: analytics.transactionVolume.data[i] }))}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={4} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip content={<CountTooltip />} />
+                        <Bar dataKey="count" fill="#3b82f6" radius={[2, 2, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Payment Methods Pie */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Payment Methods</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.paymentMethods && (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <RechartsPie>
+                        <Pie
+                          data={analytics.paymentMethods}
+                          dataKey="count"
+                          nameKey="method"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={55}
+                          outerRadius={90}
+                          paddingAngle={3}
+                          label={({ method, percent }) => `${method} ${(percent * 100).toFixed(0)}%`}
+                        >
+                          {analytics.paymentMethods.map((_, index) => (
+                            <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </RechartsPie>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Transaction Types */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Transaction by Type</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.transactionTypes && (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <BarChart data={analytics.transactionTypes} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis type="category" dataKey="type" tick={{ fontSize: 11 }} width={80} />
+                        <Tooltip content={<CountTooltip />} />
+                        <Bar dataKey="count" fill="#f59e0b" radius={[0, 2, 2, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Service Latency */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold">Service Latency (ms)</CardTitle>
+                  <CardDescription>Average response time per microservice</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analytics?.serviceLatency && (
+                    <ResponsiveContainer width="100%" height={200}>
+                      <BarChart data={analytics.serviceLatency}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="service" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} unit="ms" />
+                        <Tooltip />
+                        <Bar dataKey="responseTime" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </main>
     </div>
+  );
+}
+
+// ─── Stat Card Component ──────────────────────────
+function StatCard({
+  title, value, subtitle, icon: Icon, iconColor, iconBg, trend,
+}: {
+  title: string; value: string | number; subtitle: string;
+  icon: React.ElementType; iconColor: string; iconBg: string; trend: string;
+}) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <Card className="hover:shadow-md transition-shadow">
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">{title}</p>
+              <p className="text-2xl font-bold">{value}</p>
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            </div>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${iconBg}`}>
+              <Icon className={`h-5 w-5 ${iconColor}`} />
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-1">
+            <TrendingUp className="h-3 w-3 text-emerald-500" />
+            <span className="text-xs font-medium text-emerald-600">{trend}</span>
+            <span className="text-xs text-muted-foreground">vs last month</span>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
