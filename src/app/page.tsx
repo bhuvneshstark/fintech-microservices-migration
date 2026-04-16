@@ -93,29 +93,25 @@ const CATEGORIES = [
   {
     name: "Electronics",
     description: "Gadgets, audio, and smart devices",
-    gradient: "from-emerald-500 to-teal-600",
-    icon: "🎧",
+    image: "/products/cat-electronics.jpg",
     count: 5,
   },
   {
     name: "Clothing",
     description: "Apparel, shoes, and fashion essentials",
-    gradient: "from-rose-500 to-pink-600",
-    icon: "👕",
+    image: "/products/cat-clothing.jpg",
     count: 2,
   },
   {
     name: "Accessories",
     description: "Watches, bags, and daily carry items",
-    gradient: "from-amber-500 to-orange-600",
-    icon: "⌚",
+    image: "/products/cat-accessories.jpg",
     count: 3,
   },
   {
     name: "Furniture",
     description: "Home office and living essentials",
-    gradient: "from-stone-500 to-neutral-600",
-    icon: "🪑",
+    image: "/products/cat-furniture.jpg",
     count: 2,
   },
 ];
@@ -655,18 +651,20 @@ export default function HomePage() {
                           setActiveCategory(activeCategory === cat.name ? null : cat.name);
                           scrollToProducts();
                         }}
-                        className={`group relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-300 shadow-sm hover:shadow-lg ${
+                        className={`group relative overflow-hidden rounded-2xl text-left transition-all duration-300 shadow-sm hover:shadow-lg aspect-[4/3] sm:aspect-auto sm:h-48 ${
                           activeCategory === cat.name
                             ? "ring-2 ring-emerald-500 ring-offset-2"
                             : ""
                         }`}
                       >
-                        <div
-                          className={`absolute inset-0 bg-gradient-to-br ${cat.gradient} opacity-90 group-hover:opacity-100 transition-opacity`}
+                        <img
+                          src={cat.image}
+                          alt={cat.name}
+                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                          loading="lazy"
                         />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                        <div className="relative z-10">
-                          <span className="text-4xl mb-3 block drop-shadow">{cat.icon}</span>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10 group-hover:from-black/80 group-hover:via-black/40 group-hover:to-black/20 transition-all" />
+                        <div className="relative z-10 flex flex-col justify-end h-full p-5 sm:p-6">
                           <h3 className="text-lg font-bold text-white">{cat.name}</h3>
                           <p className="mt-1 text-sm text-white/80">{cat.description}</p>
                           <div className="mt-3 flex items-center gap-1 text-sm font-medium text-white/90 group-hover:text-white">
@@ -843,26 +841,12 @@ export default function HomePage() {
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           {detailProduct && (
             <>
-              <div
-                className={`aspect-video w-full rounded-lg bg-gradient-to-br ${
-                  detailProduct.category === "Electronics"
-                    ? "from-emerald-400 via-teal-400 to-cyan-400"
-                    : detailProduct.category === "Clothing"
-                    ? "from-rose-400 via-pink-400 to-fuchsia-400"
-                    : detailProduct.category === "Accessories"
-                    ? "from-amber-400 via-orange-400 to-yellow-400"
-                    : "from-stone-400 via-neutral-400 to-zinc-400"
-                } flex items-center justify-center`}
-              >
-                <span className="text-8xl select-none drop-shadow-lg">
-                  {detailProduct.category === "Electronics"
-                    ? "🎧"
-                    : detailProduct.category === "Clothing"
-                    ? "👕"
-                    : detailProduct.category === "Accessories"
-                    ? "⌚"
-                    : "🪑"}
-                </span>
+              <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-muted">
+                <img
+                  src={detailProduct.image}
+                  alt={detailProduct.name}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
               </div>
               <DialogHeader>
                 <div className="flex items-center gap-2">
@@ -958,12 +942,15 @@ export default function HomePage() {
           {/* Order Summary */}
           <div className="rounded-xl border border-border/50 bg-muted/30 p-4 space-y-3">
             <h4 className="text-sm font-semibold text-foreground">Order Summary</h4>
-            <div className="space-y-2 max-h-32 overflow-y-auto">
+            <div className="space-y-2 max-h-40 overflow-y-auto">
               {items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between text-sm">
-                  <span className="truncate flex-1 mr-2">
-                    {item.name} <span className="text-muted-foreground">x{item.quantity}</span>
-                  </span>
+                <div key={item.id} className="flex items-center gap-3 text-sm">
+                  <div className="h-10 w-10 rounded-lg overflow-hidden bg-muted shrink-0">
+                    <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate">{item.name} <span className="text-muted-foreground">x{item.quantity}</span></p>
+                  </div>
                   <span className="font-medium shrink-0">
                     ${(item.price * item.quantity).toFixed(2)}
                   </span>

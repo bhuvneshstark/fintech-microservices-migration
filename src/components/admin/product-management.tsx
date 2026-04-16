@@ -361,8 +361,8 @@ export default function ProductManagement({ initialProducts }: ProductManagement
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                            {product.name.charAt(0)}
+                          <div className="h-10 w-10 rounded-lg overflow-hidden bg-muted shrink-0">
+                            <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-medium truncate max-w-[200px]">{product.name}</p>

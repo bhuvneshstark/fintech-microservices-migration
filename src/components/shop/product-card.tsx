@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { ShoppingCart, Star, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,18 +29,11 @@ interface ProductCardProps {
   index?: number;
 }
 
-const CATEGORY_GRADIENTS: Record<string, string> = {
+const CATEGORY_FALLBACK: Record<string, string> = {
   Electronics: "from-emerald-400 via-teal-400 to-cyan-400",
   Clothing: "from-rose-400 via-pink-400 to-fuchsia-400",
   Accessories: "from-amber-400 via-orange-400 to-yellow-400",
   Furniture: "from-stone-400 via-neutral-400 to-zinc-400",
-};
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Electronics: "🎧",
-  Clothing: "👕",
-  Accessories: "⌚",
-  Furniture: "🪑",
 };
 
 function StarRating({ rating }: { rating: number }) {
@@ -67,9 +61,9 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
     ? Math.round(((product.comparePrice! - product.price) / product.comparePrice!) * 100)
     : 0;
 
-  const gradient =
-    CATEGORY_GRADIENTS[product.category] || "from-emerald-400 to-teal-500";
-  const icon = CATEGORY_ICONS[product.category] || "📦";
+  const [imgError, setImgError] = useState(false);
+  const fallbackGradient =
+    CATEGORY_FALLBACK[product.category] || "from-emerald-400 to-teal-500";
 
   return (
     <motion.div
@@ -79,12 +73,24 @@ export default function ProductCard({ product, onViewDetail, index = 0 }: Produc
     >
       <Card className="group relative overflow-hidden border-border/50 bg-card shadow-sm hover:shadow-lg transition-all duration-300">
         {/* Image Area */}
-        <div className="relative aspect-square overflow-hidden">
-          <div
-            className={`absolute inset-0 bg-gradient-to-br ${gradient} flex items-center justify-center transition-transform duration-500 group-hover:scale-110`}
-          >
-            <span className="text-6xl sm:text-7xl select-none drop-shadow-lg">{icon}</span>
-          </div>
+        <div className="relative aspect-square overflow-hidden bg-muted">
+          {!imgError ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+              onError={() => setImgError(true)}
+              loading="lazy"
+            />
+          ) : (
+            <div
+              className={`absolute inset-0 bg-gradient-to-br ${fallbackGradient} flex items-center justify-center`}
+            >
+              <span className="text-4xl font-bold text-white/60">
+                {product.name.charAt(0)}
+              </span>
+            </div>
+          )}
 
           {/* Badges */}
           <div className="absolute top-2 left-2 flex flex-col gap-1.5 z-10">

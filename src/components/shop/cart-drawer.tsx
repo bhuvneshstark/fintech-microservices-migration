@@ -15,32 +15,10 @@ import {
 } from "@/components/ui/sheet";
 import { useCartStore } from "@/store/cart";
 
-const CATEGORY_GRADIENTS: Record<string, string> = {
-  Electronics: "from-emerald-400 via-teal-400 to-cyan-400",
-  Clothing: "from-rose-400 via-pink-400 to-fuchsia-400",
-  Accessories: "from-amber-400 via-orange-400 to-yellow-400",
-  Furniture: "from-stone-400 via-neutral-400 to-zinc-400",
-};
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Electronics: "🎧",
-  Clothing: "👕",
-  Accessories: "⌚",
-  Furniture: "🪑",
-};
-
 interface CartDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCheckout: () => void;
-}
-
-function getItemCategory(name: string): string {
-  const n = name.toLowerCase();
-  if (n.includes("headphone") || n.includes("speaker") || n.includes("keyboard") || n.includes("tracker") || n.includes("charger")) return "Electronics";
-  if (n.includes("shirt") || n.includes("shoes") || n.includes("running")) return "Clothing";
-  if (n.includes("watch") || n.includes("bottle") || n.includes("backpack")) return "Accessories";
-  return "Furniture";
 }
 
 export default function CartDrawer({ open, onOpenChange, onCheckout }: CartDrawerProps) {
@@ -114,12 +92,12 @@ export default function CartDrawer({ open, onOpenChange, onCheckout }: CartDrawe
                       className="flex gap-3 rounded-xl border border-border/50 bg-muted/30 p-3"
                     >
                       {/* Item Image */}
-                      <div
-                        className={`h-16 w-16 shrink-0 rounded-lg bg-gradient-to-br ${CATEGORY_GRADIENTS[getItemCategory(item.name)] || CATEGORY_GRADIENTS["Furniture"]} flex items-center justify-center`}
-                      >
-                        <span className="text-2xl select-none">
-                          {CATEGORY_ICONS[getItemCategory(item.name)] || CATEGORY_ICONS["Furniture"]}
-                        </span>
+                      <div className="h-16 w-16 shrink-0 rounded-lg overflow-hidden bg-muted">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
 
                       {/* Item Details */}
@@ -203,3 +181,4 @@ export default function CartDrawer({ open, onOpenChange, onCheckout }: CartDrawe
     </Sheet>
   );
 }
+
